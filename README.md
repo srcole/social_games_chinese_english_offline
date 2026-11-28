@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `game.js`, `vocabulary.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `game.js`, `vocabulary.js`, `vocabulary-expansion.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -29,6 +29,6 @@ When updating deployed files, bump the cache name in `sw.js` so returning device
 
 `npm test` runs the game logic tests with Node's built-in test runner. `node --check app.js` checks browser entry-point syntax.
 
-`game.js` contains independent game rules. `vocabulary.js` contains 20 related pairs per difficulty, with English, Simplified Chinese, and pinyin. `app.js` contains screens and interaction. `style.css` contains shared styling for future games.
+`game.js` contains independent game rules. `vocabulary.js` combines the original 20 pairs per difficulty with 300 additional pairs per difficulty from `vocabulary-expansion.js`, for 320 per level and 960 total. Each expansion level has 30 themed groups of five words; each group supplies ten distinct related pairings. All words include English, Simplified Chinese, and tone-marked pinyin. `app.js` contains screens and interaction. `style.css` contains shared styling for future games.
 
 Manual browser checks: complete both spy modes, all three languages, and both discussion modes; verify the handoff contains no secret; switch tabs while a word is shown; test timer pause/resume and expiration; cancel and confirm results; reload offline after an HTTPS visit. Test small phone widths and large text settings.
