@@ -1,10 +1,15 @@
 import { vocabulary } from './vocabulary.js';
 export const defaults = {players:5,spies:1,language:'both',difficulty:'medium',spyMode:'blank',discussion:'rounds',minutes:5};
+function invalid(code, message) {
+ const error = new Error(message);
+ error.code = code;
+ throw error;
+}
 export function validate(s) {
- if (!Number.isInteger(s.players)||s.players<3||s.players>30) throw new Error('Choose between 3 and 30 players.');
- if (!Number.isInteger(s.spies)||s.spies<1||s.spies>=s.players) throw new Error('Choose at least one spy and leave at least one regular player.');
- if (!Number.isInteger(s.minutes)||s.minutes<1||s.minutes>20) throw new Error('Choose between 1 and 20 minutes.');
- for (const [key,values] of Object.entries({language:['en','zh','both'],difficulty:['easy','medium','hard'],spyMode:['blank','related'],discussion:['rounds','timer']})) if(!values.includes(s[key])) throw new Error('Please check your settings.');
+ if (!Number.isInteger(s.players)||s.players<3||s.players>30) invalid('errorPlayers', 'Choose between 3 and 30 players.');
+ if (!Number.isInteger(s.spies)||s.spies<1||s.spies>=s.players) invalid('errorSpies', 'Choose at least one spy and leave at least one regular player.');
+ if (!Number.isInteger(s.minutes)||s.minutes<1||s.minutes>20) invalid('errorMinutes', 'Choose between 1 and 20 minutes.');
+ for (const [key,values] of Object.entries({language:['en','zh','both'],difficulty:['easy','medium','hard'],spyMode:['blank','related'],discussion:['rounds','timer']})) if(!values.includes(s[key])) invalid('errorSettings', 'Please check your settings.');
  return s;
 }
 export function createGame(settings,recent=[],random=Math.random) {

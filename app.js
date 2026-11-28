@@ -1,51 +1,188 @@
 import { defaults, validate, createGame, remainingSeconds } from './game.js';
-const app=document.querySelector('#app');
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
-const save=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
-let settings={...defaults,...read('wc-settings',{})};
-try{validate(settings);}catch{settings={...defaults};}
-let recent=read('wc-recent',[]);if(!Array.isArray(recent))recent=[];
-let game=null,player=0,screen='setup',deadline=null,interval=null,paused=null;
-function show(html){app.innerHTML=html;app.tabIndex=-1;app.focus({preventScroll:true});window.scrollTo(0,0);}
-function choice(key,options){return `<div class="segmented" role="group" aria-label="${key}">${options.map(([value,label])=>`<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key]===value}">${label}</button>`).join('')}</div>`;}
-function setup(){
- screen='setup';clearInterval(interval);game=null;
- show(`<section class="intro"><span class="eyebrow">THE ORIGINAL PARTY GAME</span><h1>A word in common.<br>A spy among you.</h1><p>Keep your word close. Listen carefully.<br>Find out who doesn’t belong.</p><div class="mask" aria-hidden="true">••</div></section>
- <form id="settings"><div class="card"><h2 class="section-title">MAKE IT YOUR GAME</h2><div class="grid"><div><label for="players">Players <span style="font-weight:400">· 3–30</span></label><input id="players" name="players" type="number" min="3" max="30" value="${settings.players}" required inputmode="numeric"></div><div><label for="spies">Spies</label><input id="spies" name="spies" type="number" min="1" max="${settings.players-1}" value="${settings.spies}" required inputmode="numeric"></div></div>
- <div class="field"><span class="field-label">Word language</span>${choice('language',[['en','English'],['zh','中文'],['both','Both']])}<p class="hint">Chinese words include simplified characters and pinyin.</p></div>
- <div class="field"><label for="difficulty">Vocabulary difficulty</label><select id="difficulty" name="difficulty"><option value="easy">Easy · everyday basics</option><option value="medium">Medium · familiar, with a twist</option><option value="hard">Hard · abstract & less common</option></select></div>
- <div class="field"><span class="field-label">What does the spy see?</span>${choice('spyMode',[['blank','No word'],['related','A related word']])}<p id="spy-hint" class="hint"></p></div></div>
- <div class="card"><h2 class="section-title">TIME TO TALK</h2>${choice('discussion',[['rounds','Untimed rounds'],['timer','Time limit']])}<div id="minutes-field" class="field"><label for="minutes">Discussion minutes · 1–20</label><input id="minutes" name="minutes" type="number" min="1" max="20" value="${settings.minutes}" required inputmode="numeric"></div><p id="discussion-hint" class="hint"></p></div>
- <p id="error" class="error" role="alert"></p><button class="primary" type="submit">Start game</button><p class="hint center">Sit in a circle. Pick Player 1. Pass the phone in order.</p></form>`);
- document.querySelector('#difficulty').value=settings.difficulty;
- const hints=()=>{
- document.querySelector('#spy-hint').textContent=settings.spyMode==='blank'?'Spies see “You are the spy” and must bluff.':'Spies get a different, related word. Nobody is told their role.';
- document.querySelector('#minutes-field').hidden=settings.discussion!=='timer';
- document.querySelector('#minutes').disabled=settings.discussion!=='timer';
- document.querySelector('#discussion-hint').textContent=settings.discussion==='rounds'?'Go around the circle: everyone describes their word, then everyone votes. Repeat for as many rounds as you like. If any spies remain at the end, the spies win.':'A single countdown for discussion. When time runs out, vote. If any spies remain after the final vote, the spies win.';
- };hints();
- document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{settings[b.dataset.key]=b.dataset.value;document.querySelectorAll(`[data-key="${b.dataset.key}"]`).forEach(x=>x.setAttribute('aria-pressed',x===b));hints();});
- document.querySelector('#players').oninput=e=>document.querySelector('#spies').max=Math.max(1,Number(e.target.value)-1);
- document.querySelector('#settings').onsubmit=e=>{e.preventDefault();for(const key of ['players','spies','minutes'])settings[key]=Number(document.querySelector(`#${key}`).value);settings.difficulty=document.querySelector('#difficulty').value;try{validate(settings);save('wc-settings',settings);start();}catch(error){document.querySelector('#error').textContent=error.message;}};
+import { translate } from './i18n.js';
+
+const app = document.querySelector('#app');
+const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+let uiLanguage = read('wc-ui-language', 'en') === 'zh' ? 'zh' : 'en';
+const t = (key, values) => translate(uiLanguage, key, values);
+let settings = { ...defaults, ...read('wc-settings', {}) };
+try { validate(settings); } catch { settings = { ...defaults }; }
+let recent = read('wc-recent', []);
+if (!Array.isArray(recent)) recent = [];
+let game = null, player = 0, screen = 'setup', deadline = null, interval = null, paused = null;
+let offlineStatus = 'offlineDefault';
+let setupError = null;
+
+function updateChrome() {
+ document.documentElement.lang = uiLanguage === 'zh' ? 'zh-Hans' : 'en';
+ document.title = t('title');
+ document.querySelector('meta[name="description"]').content = t('description');
+ document.querySelector('#brand-name').textContent = t('brand');
+ document.querySelector('.brand').setAttribute('aria-label', t('home'));
+ document.querySelector('.tag').textContent = t('tag');
+ const switcher = document.querySelector('#ui-language');
+ switcher.textContent = uiLanguage === 'en' ? '简体中文' : 'English';
+ switcher.lang = uiLanguage === 'en' ? 'zh-Hans' : 'en';
+ switcher.setAttribute('aria-label', t('languageSwitch'));
+ document.querySelector('#footer-text').textContent = t('footer');
+ document.querySelector('#offline').textContent = t(offlineStatus);
 }
-function start(){clearInterval(interval);deadline=null;paused=null;game=createGame(settings,recent);recent=[...recent,game.pairId].slice(-10);save('wc-recent',recent);player=0;handoff();}
-function top(label,title,description){return `<span class="eyebrow">${label}</span><h1>${title}</h1><p>${description}</p>`;}
-function word(w){const lang=game.settings.language;return `${lang!=='zh'?`<div class="word-en">${w.en}</div>`:''}${lang!=='en'?`<div class="word-zh" lang="zh-Hans">${w.zh}</div><div class="pinyin" lang="zh-Latn">${w.pinyin}</div>`:''}`;}
-function handoff(){screen='handoff';show(`<div class="center">${top(`PLAYER ${player+1} OF ${game.players.length}`,`Pass to Player ${player+1}`,"Make sure only you can see the screen before revealing your word.")}<div class="progress" aria-label="${player} of ${game.players.length} players ready"><span style="width:${player/game.players.length*100}%"></span></div><div class="card"><div class="seal" aria-hidden="true">◎</div><h2>Your word is under wraps.</h2><p>Take a look. Remember it.<br>Keep it to yourself.</p></div><button id="reveal" class="primary">Show my word</button><button id="end" class="quiet">End game</button></div>`);document.querySelector('#reveal').onclick=reveal;document.querySelector('#end').onclick=end;}
-function reveal(){screen='secret';const p=game.players[player];show(`<div class="center">${top(`PLAYER ${player+1} OF ${game.players.length}`,'For your eyes only.','Remember what you see. Don’t say the word aloud.')}<div class="card secret">${p.word?word(p.word):'<span class="eyebrow" style="color:#52694e">BLEND IN</span><div class="word-en">You are the spy</div><div class="word-zh" lang="zh-Hans">你是卧底</div><div class="pinyin">nǐ shì wò dǐ</div><p>You have no word. Listen, bluff, and stay in the game.</p>'}</div><button id="next" class="primary">${player===game.players.length-1?'Hide & start discussion':'Hide & next player'}</button><p class="hint">Hide this screen before passing the phone.</p></div>`);document.querySelector('#next').onclick=()=>{player++;if(player<game.players.length)handoff();else discussion();};}
-function discussion(){screen='discussion';const timed=settings.discussion==='timer';if(timed&&deadline===null)deadline=Date.now()+settings.minutes*60000;
- show(`${top('EVERYONE’S IN','Let the guessing begin.',"Phone down. Ears open. Who sounds a little suspicious?")}${timed?'<div class="card center"><span class="eyebrow">DISCUSSION TIME</span><div id="timer" class="timer" role="timer"></div><p id="timer-status" role="status"></p><button id="pause" class="secondary">Pause timer</button></div>':''}<div class="card"><h2>${timed?'Discuss, then vote':'Around the circle'}</h2><ol><li>Each active player describes their word without saying it. Spies try to blend in.</li><li>${timed?'When the timer ends,':'After everyone has spoken,'} vote aloud on who you think is a spy. The player with the most votes sits out. For a tie, discuss and vote again.</li><li>${timed?'Agree on any extra votes before revealing the results.':'Repeat the description and voting rounds for as long as your group wants.'}</li></ol><p><strong>If any spies are still in at the end, the spies win.</strong> If you voted out all the spies, the other players win.</p><p class="hint">Keep track of who is out as a group. Reveal only when you’re done playing.</p></div><button id="results" class="primary">Reveal results</button><button id="end" class="quiet">End game</button>`);
- document.querySelector('#results').onclick=()=>confirmAction('Ready for the reveal?','This will show every spy and the secret words. Finish your voting first.','Reveal results',results);
- document.querySelector('#end').onclick=end;
- if(timed){document.querySelector('#pause').onclick=()=>{if(paused===null){paused=remainingSeconds(deadline);}else{deadline=Date.now()+paused*1000;paused=null;}tick();};tick();clearInterval(interval);interval=setInterval(tick,250);}
+function show(html) {
+ app.innerHTML = html;
+ app.tabIndex = -1;
+ app.focus({ preventScroll: true });
+ window.scrollTo(0, 0);
 }
-function tick(){const el=document.querySelector('#timer');if(!el)return;const secs=paused??remainingSeconds(deadline);el.textContent=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;const status=document.querySelector('#timer-status');const msg=secs===0?'Time’s up. Take your vote.':paused!==null?'Timer paused':'Describe your word. Listen for clues.';if(status.textContent!==msg)status.textContent=msg;const button=document.querySelector('#pause');button.textContent=paused!==null?'Resume timer':'Pause timer';button.disabled=secs===0;}
-function confirmAction(title,text,label,action){const dialog=document.createElement('dialog');dialog.innerHTML=`<h2>${title}</h2><p>${text}</p><button class="primary" id="confirm">${label}</button><button class="secondary" id="cancel">Keep playing</button>`;document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove());dialog.querySelector('#confirm').onclick=()=>{dialog.close();action();};dialog.querySelector('#cancel').onclick=()=>dialog.close();dialog.showModal();dialog.querySelector('#cancel').focus();}
-function end(){confirmAction('End this game?','The current game will be discarded. You can start a new game from settings.','End game',setup);}
-function results(){screen='results';clearInterval(interval);const spies=game.players.filter(p=>p.spy).map(p=>`Player ${p.number}`).join(', ');show(`${top('THE BIG REVEAL','Secrets are out.', 'Did your suspicions pay off?')}<div class="card"><span class="eyebrow">${settings.spies===1?'THE SPY':'THE SPIES'}</span><h2>${spies}</h2><div class="result-word"><p>Everyone else’s word</p>${word(game.words[0])}</div><div class="result-word"><p>${settings.spyMode==='blank'?'The spies had no word.':'The spies’ word'}</p>${settings.spyMode==='related'?word(game.words[1]):''}</div></div><p class="center">Any spies still in? <strong>Spies win.</strong><br>All spies voted out? <strong>The group wins.</strong></p><button class="primary" id="again">Play again · same settings</button><button class="secondary" id="settings-button">Change settings</button>`);document.querySelector('#again').onclick=start;document.querySelector('#settings-button').onclick=setup;}
+function choice(key, options) {
+ return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
+}
+function setup() {
+ screen = 'setup';
+ clearInterval(interval);
+ game = null;
+ show(`<section class="intro"><span class="eyebrow">${t('introLabel')}</span><h1>${t('introTitle')}</h1><p>${t('introText')}</p><div class="mask" aria-hidden="true">••</div></section>
+ <form id="settings" novalidate><div class="card"><h2 class="section-title">${t('settingsTitle')}</h2><div class="grid"><div><label for="players">${t('players')} <span style="font-weight:400">· 3–30</span></label><input id="players" name="players" type="number" min="3" max="30" value="${settings.players}" required inputmode="numeric"></div><div><label for="spies">${t('spies')}</label><input id="spies" name="spies" type="number" min="1" max="${settings.players - 1}" value="${settings.spies}" required inputmode="numeric"></div></div>
+ <div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div>
+ <div class="field"><label for="difficulty">${t('difficulty')}</label><select id="difficulty" name="difficulty"><option value="easy">${t('easy')}</option><option value="medium">${t('medium')}</option><option value="hard">${t('hard')}</option></select></div>
+ <div class="field"><span class="field-label">${t('spyMode')}</span>${choice('spyMode', [['blank', 'blank'], ['related', 'related']])}<p id="spy-hint" class="hint"></p></div></div>
+ <div class="card"><h2 class="section-title">${t('discussionTitle')}</h2>${choice('discussion', [['rounds', 'rounds'], ['timer', 'timer']])}<div id="minutes-field" class="field"><label for="minutes">${t('minutes')}</label><input id="minutes" name="minutes" type="number" min="1" max="20" value="${settings.minutes}" required inputmode="numeric"></div><p id="discussion-hint" class="hint"></p></div>
+ <p id="error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary" type="submit">${t('start')}</button><p class="hint center">${t('seating')}</p></form>`);
+ document.querySelector('#difficulty').value = settings.difficulty;
+ const hints = () => {
+  document.querySelector('#spy-hint').textContent = t(settings.spyMode === 'blank' ? 'blankHint' : 'relatedHint');
+  document.querySelector('#minutes-field').hidden = settings.discussion !== 'timer';
+  document.querySelector('#minutes').disabled = settings.discussion !== 'timer';
+  document.querySelector('#discussion-hint').textContent = t(settings.discussion === 'rounds' ? 'roundsHint' : 'timerHint');
+ };
+ hints();
+ document.querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
+  settings[button.dataset.key] = button.dataset.value;
+  document.querySelectorAll(`[data-key="${button.dataset.key}"]`).forEach(other => other.setAttribute('aria-pressed', other === button));
+  hints();
+ });
+ document.querySelector('#players').oninput = event => {
+  document.querySelector('#spies').max = Math.max(1, Number(event.target.value) - 1);
+ };
+ document.querySelector('#settings').onsubmit = event => {
+  event.preventDefault();
+  captureSettings();
+  try {
+   validate(settings);
+   setupError = null;
+   save('wc-settings', settings);
+   start();
+  } catch (error) {
+   setupError = error.code || 'errorSettings';
+   document.querySelector('#error').textContent = t(setupError);
+  }
+ };
+}
+function captureSettings() {
+ for (const key of ['players', 'spies', 'minutes']) settings[key] = Number(document.querySelector(`#${key}`).value);
+ settings.difficulty = document.querySelector('#difficulty').value;
+}
+function start() {
+ clearInterval(interval);
+ deadline = null;
+ paused = null;
+ game = createGame(settings, recent);
+ recent = [...recent, game.pairId].slice(-10);
+ save('wc-recent', recent);
+ player = 0;
+ handoff();
+}
+function top(label, title, description) {
+ return `<span class="eyebrow">${label}</span><h1>${title}</h1><p>${description}</p>`;
+}
+function word(w) {
+ const lang = game.settings.language;
+ return `${lang !== 'zh' ? `<div class="word-en" lang="en">${w.en}</div>` : ''}${lang !== 'en' ? `<div class="word-zh" lang="zh-Hans">${w.zh}</div><div class="pinyin" lang="zh-Latn">${w.pinyin}</div>` : ''}`;
+}
+function playerLabel() { return t('playerCount', { player: player + 1, total: game.players.length }); }
+function handoff() {
+ screen = 'handoff';
+ show(`<div class="center">${top(playerLabel(), t('passTo', { player: player + 1 }), t('privacy'))}<div class="progress" aria-label="${t('progress', { ready: player, total: game.players.length })}"><span style="width:${player / game.players.length * 100}%"></span></div><div class="card"><div class="seal" aria-hidden="true">◎</div><h2>${t('hiddenTitle')}</h2><p>${t('hiddenText')}</p></div><button id="reveal" class="primary">${t('reveal')}</button><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#reveal').onclick = reveal;
+ document.querySelector('#end').onclick = end;
+}
+function reveal() {
+ screen = 'secret';
+ const p = game.players[player];
+ show(`<div class="center">${top(playerLabel(), t('secretTitle'), t('secretText'))}<div class="card secret">${p.word ? word(p.word) : `<span class="eyebrow" style="color:#52694e">${t('blendIn')}</span><div class="word-en">${t('spy')}</div>${uiLanguage === 'zh' ? '<div class="pinyin" lang="zh-Latn">nǐ shì wò dǐ</div>' : ''}<p>${t('spyInstructions')}</p>`}</div><button id="next" class="primary">${t(player === game.players.length - 1 ? 'hideDiscuss' : 'hideNext')}</button><p class="hint">${t('hideHint')}</p></div>`);
+ document.querySelector('#next').onclick = () => { player++; if (player < game.players.length) handoff(); else discussion(); };
+}
+function discussion() {
+ screen = 'discussion';
+ const timed = settings.discussion === 'timer';
+ if (timed && deadline === null) deadline = Date.now() + settings.minutes * 60000;
+ show(`${top(t('discussionLabel'), t('discussionHeading'), t('discussionText'))}${timed ? `<div class="card center"><span class="eyebrow">${t('countdown')}</span><div id="timer" class="timer" role="timer" aria-label="${t('countdown')}"></div><p id="timer-status" role="status"></p><button id="pause" class="secondary">${t('pause')}</button></div>` : ''}<div class="card"><h2>${t(timed ? 'discussVote' : 'circle')}</h2><ol><li>${t('describeRule')}</li><li>${t(timed ? 'timedVoteRule' : 'roundsVoteRule')}</li><li>${t(timed ? 'extraVotes' : 'repeatRounds')}</li></ol><p>${t('winRule')}</p><p class="hint">${t('trackingHint')}</p></div><button id="results" class="primary">${t('results')}</button><button id="end" class="quiet">${t('end')}</button>`);
+ document.querySelector('#results').onclick = () => confirmAction('revealTitle', 'revealText', 'results', results);
+ document.querySelector('#end').onclick = end;
+ if (timed) {
+  document.querySelector('#pause').onclick = () => {
+   if (paused === null) paused = remainingSeconds(deadline);
+   else { deadline = Date.now() + paused * 1000; paused = null; }
+   tick();
+  };
+  tick();
+  clearInterval(interval);
+  interval = setInterval(tick, 250);
+ }
+}
+function tick() {
+ const el = document.querySelector('#timer');
+ if (!el) return;
+ const seconds = paused ?? remainingSeconds(deadline);
+ el.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+ const status = document.querySelector('#timer-status');
+ const message = t(seconds === 0 ? 'timeUp' : paused !== null ? 'timerPaused' : 'timerRunning');
+ if (status.textContent !== message) status.textContent = message;
+ const button = document.querySelector('#pause');
+ button.textContent = t(paused !== null ? 'resume' : 'pause');
+ button.disabled = seconds === 0;
+}
+function confirmAction(title, text, label, action) {
+ const dialog = document.createElement('dialog');
+ dialog.setAttribute('aria-labelledby', 'dialog-title');
+ dialog.innerHTML = `<h2 id="dialog-title">${t(title)}</h2><p>${t(text)}</p><button class="primary" id="confirm">${t(label)}</button><button class="secondary" id="cancel">${t('keepPlaying')}</button>`;
+ document.body.append(dialog);
+ dialog.addEventListener('close', () => dialog.remove());
+ const dismiss = () => { dialog.close(); dialog.remove(); };
+ dialog.querySelector('#confirm').onclick = () => { dismiss(); action(); };
+ dialog.querySelector('#cancel').onclick = dismiss;
+ dialog.showModal();
+ dialog.querySelector('#cancel').focus();
+}
+function end() { confirmAction('endTitle', 'endText', 'end', () => { setupError = null; setup(); }); }
+function results() {
+ screen = 'results';
+ clearInterval(interval);
+ const spies = game.players.filter(p => p.spy).map(p => t('player', { player: p.number })).join(uiLanguage === 'zh' ? '、' : ', ');
+ show(`${top(t('resultsLabel'), t('resultsTitle'), t('resultsText'))}<div class="card"><span class="eyebrow">${t(settings.spies === 1 ? 'oneSpy' : 'manySpies')}</span><h2>${spies}</h2><div class="result-word"><p>${t('regularWord')}</p>${word(game.words[0])}</div><div class="result-word"><p>${t(settings.spyMode === 'blank' ? 'noSpyWord' : 'spyWord')}</p>${settings.spyMode === 'related' ? word(game.words[1]) : ''}</div></div><p class="center">${t('outcome')}</p><button class="primary" id="again">${t('again')}</button><button class="secondary" id="settings-button">${t('changeSettings')}</button>`);
+ document.querySelector('#again').onclick = start;
+ document.querySelector('#settings-button').onclick = setup;
+}
+
+document.querySelector('#ui-language').onclick = () => {
+ // Preserve even unfinished numeric input when rebuilding the settings form.
+ const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
+ if (draft) captureSettings();
+ uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
+ save('wc-ui-language', uiLanguage);
+ updateChrome();
+ ({ setup, handoff, secret: reveal, discussion, results })[screen]();
+ if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
+ document.querySelector('#ui-language').focus({ preventScroll: true });
+};
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&screen==='secret')handoff();});
-window.addEventListener('pagehide',()=>{if(screen==='secret')handoff();});
-document.querySelector('.brand').onclick=e=>{e.preventDefault();if(game)end();else setup();};
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'secret') handoff(); });
+window.addEventListener('pagehide', () => { if (screen === 'secret') handoff(); });
+document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
+updateChrome();
 setup();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{document.querySelector('#offline').textContent='Ready to play offline';}).catch(()=>{document.querySelector('#offline').textContent='Offline saving unavailable in this browser';});}
+if ('serviceWorker' in navigator) {
+ navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+  offlineStatus = 'offlineReady'; updateChrome();
+ }).catch(() => { offlineStatus = 'offlineUnavailable'; updateChrome(); });
+}
