@@ -1,4 +1,5 @@
 import { additionalPairs } from './vocabulary-expansion.js';
+import { newWordPairs } from './vocabulary-expansion-2.js';
 
 // English | Simplified Chinese | tone-marked pinyin. Each row is a related pair.
 const rows = {
@@ -12,4 +13,4 @@ const rows = {
  ['nostalgia|怀旧|huái jiù','homesickness|思乡|sī xiāng'],['ambition|雄心|xióng xīn','greed|贪婪|tān lán'],['rumour|谣言|yáo yán','gossip|闲话|xián huà'],['compromise|妥协|tuǒ xié','negotiation|谈判|tán pàn'],['intuition|直觉|zhí jué','inspiration|灵感|líng gǎn'],['tradition|传统|chuán tǒng','custom|习俗|xí sú'],['evidence|证据|zhèng jù','clue|线索|xiàn suǒ'],['metaphor|隐喻|yǐn yù','exaggeration|夸张|kuā zhāng'],['coincidence|巧合|qiǎo hé','fate|命运|mìng yùn'],['patience|耐心|nài xīn','perseverance|毅力|yì lì'],['reputation|名声|míng shēng','prestige|威望|wēi wàng'],['archaeology|考古学|kǎo gǔ xué','history|历史|lì shǐ'],['mirage|海市蜃楼|hǎi shì shèn lóu','illusion|幻觉|huàn jué'],['satire|讽刺|fěng cì','humour|幽默|yōu mò'],['diplomacy|外交|wài jiāo','politics|政治|zhèng zhì'],['scarcity|稀缺|xī quē','shortage|短缺|duǎn quē'],['empathy|共情|gòng qíng','sympathy|同情|tóng qíng'],['paradox|悖论|bèi lùn','contradiction|矛盾|máo dùn'],['innovation|创新|chuàng xīn','invention|发明|fā míng'],['courage|勇气|yǒng qì','recklessness|鲁莽|lǔ mǎng']
  ]
 };
-export const vocabulary = Object.fromEntries(Object.entries(rows).map(([level,pairs])=>[level,[...pairs, ...additionalPairs[level]].map((pair,id)=>({id:`${level}-${id}`,words:pair.map(s=>{const [en,zh,pinyin]=s.split('|');return {en,zh,pinyin};})}))]));
+export const vocabulary = Object.fromEntries(Object.entries(rows).map(([level,pairs])=>[level,[...pairs, ...additionalPairs[level], ...newWordPairs[level]].map((pair,id)=>({id:`${level}-${id}`,words:pair.map(s=>{const [en,zh,pinyin]=s.split('|');return {en,zh,pinyin};})}))]));
