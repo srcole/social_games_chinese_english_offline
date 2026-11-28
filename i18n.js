@@ -1,6 +1,13 @@
 // Interface language is independent of the language used for secret words.
 export const messages = {
  en: {
+  threeOption: 'Three rounds · 三轮猜词', threeTitle: 'Same words.<br>New inside jokes.',
+  threeIntro: 'Two teams guess the same deck three times. By the end, a tiny gesture can bring back a joke from round 1.',
+  threeRound: 'Round {round} / 3', threeRule1: 'Describe freely, without saying the word, translating it, or spelling it.', threeRule2: 'Give just one clue word per card. You may repeat it, but no extra words or gestures.', threeRule3: 'Silent acting only. No words, sounds, or spelling.',
+  threeRules: 'Split into teams A and B. Alternate 60-second turns and rotate clue-givers within each team. Each correct card earns 1 point. Pass puts a card at the back of the pile. Clear the whole pile to end a round, then reshuffle those same cards. The other team starts the next round with a fresh 60 seconds. Most points across all three rounds wins.',
+  threeDeckSize: 'Cards in the shared deck', threeTeam: 'Team {team}', threeLeft: '{count} cards left', threeTurnScore: '{count} points this turn', threeTie: 'It’s a tie!', threeWinner: 'Team {team} wins!', threeFinish: 'Three rounds, one deck, plenty of shared jokes.', threeRoundDone: 'Round complete!',
+  threeHandoff: 'Pass the phone to this team’s next clue-giver. Only the clue-giver should see the cards. Teammates guess aloud. Tap below when ready.', threeReuse: 'Every card returns for the next round, shuffled. The other team goes first.', threeNextTeam: 'Pass the phone to the other team. Unguessed cards stay in the pile.', threeBeginTurn: 'Start 60-second turn', threeContinue: 'Next team',
+
   switchGame: 'Switch game', switchGameText: 'Switching games will end this round and open the other game’s settings.', charadesDeck: '{count} prompts: the original actions plus all Spy vocabulary, including challenging abstract words.',
   gameChoice: 'Choose a game', spyOption: 'Spy · 谁是卧底', charadesOption: 'Charades · 你比我猜',
   charadesTitle: 'You guess.<br>Your friends act.', charadesText: 'Hold the phone facing your friends so you cannot see the word. They act it out while you guess. Get as many as you can in 60 seconds.',
@@ -47,6 +54,13 @@ export const messages = {
   errorMinutes: 'Choose between 1 and 20 minutes.', errorSettings: 'Please check your settings.'
  },
  zh: {
+  threeOption: '三轮猜词 · Three rounds', threeTitle: '同一副词卡，<br>越猜越有默契。',
+  threeIntro: '两队用同一副词卡玩三轮。到最后，一个小动作就能让大家想起第一轮的笑话。',
+  threeRound: '第 {round} 轮 / 共3轮', threeRule1: '自由描述，但不能说出答案、翻译答案或拼字。', threeRule2: '每张卡只能给一个提示词。可以重复该词，但不能加词或做手势。', threeRule3: '只能无声比划，不能说话、发声或拼字。',
+  threeRules: '分成A、B两队，每队轮流进行60秒回合，队内轮换提示者。每猜对一张得1分，跳过的卡放回牌堆末尾。整副词卡猜完后结束本轮，再将同样的词卡洗牌。下一轮由另一队先开始，重新计时60秒。三轮总分最高的队伍获胜。',
+  threeDeckSize: '共用词卡数量', threeTeam: '{team}队', threeLeft: '剩余 {count} 张', threeTurnScore: '本回合得 {count} 分', threeTie: '平局！', threeWinner: '{team}队获胜！', threeFinish: '三轮，一副词卡，满满的共同笑点。', threeRoundDone: '本轮完成！',
+  threeHandoff: '把手机交给该队下一位提示者。只有提示者可以看词卡，队友大声猜。准备好后点击下方按钮。', threeReuse: '下一轮将重新洗牌，使用全部相同词卡，由另一队先开始。', threeNextTeam: '把手机交给另一队，未猜对的词卡留在牌堆中。', threeBeginTurn: '开始60秒回合', threeContinue: '下一队',
+
   switchGame: '切换游戏', switchGameText: '切换游戏将结束本局，并打开另一个游戏的设置。', charadesDeck: '共 {count} 个词语：包含原有动作和谁是卧底的全部词汇，也有更具挑战的抽象词。',
   gameChoice: '选择游戏', spyOption: '谁是卧底 · Spy', charadesOption: '你比我猜 · Charades',
   charadesTitle: '朋友来比划，<br>你来猜！', charadesText: '把手机屏幕朝向朋友，自己不要看词语。朋友比划，你来猜。60秒内猜对越多越好！',

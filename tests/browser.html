@@ -121,6 +121,27 @@ try {
  click('[data-game="spy"]');
  assert(get('#settings'), 'Spy remains available');
  frame.contentWindow.Date.now = realNow;
+ click('[data-game="three"]');
+ set('#three-size', '10');
+ get('#three-size').dispatchEvent(new frame.contentWindow.Event('change'));
+ click('#three-start');
+ assert(!get('.secret'), 'three-round handoff hides the shared deck');
+ click('#three-next');
+ const threeWord = get('.secret').textContent;
+ const threeTime = get('#three-timer').textContent;
+ switchLanguage();
+ assert(get('.secret').textContent === threeWord && get('#three-timer').textContent === threeTime, 'three-round language switch preserves card and timer');
+ click('#three-pass');
+ assert(get('.charades-stats').textContent.includes('10'), 'passing retains all unguessed cards');
+ for (let round = 1; round <= 3; round++) {
+  for (let card = 0; card < 10; card++) click('#three-correct');
+  assert(!get('.secret'), 'round end hides cards');
+  if (round < 3) { click('#three-next'); click('#three-next'); }
+ }
+ assert(get('#three-again'), 'three rounds reach final results');
+ assert([...doc.querySelectorAll('.three-scores h2')].map(el => el.textContent).join(',') === '20,10', 'three-round results total both teams');
+ click('[data-game="charades"]');
+ assert(get('#charades-start') && !get('dialog'), 'finished three-round game switches directly to Charades');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>

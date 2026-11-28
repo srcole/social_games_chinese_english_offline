@@ -1,3 +1,4 @@
+import { createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
 import { charadesWords, createCharades, markCharades } from './charades.js';
 import { defaults, validate, createGame, remainingSeconds } from './game.js';
 import { translate } from './i18n.js';
@@ -39,9 +40,11 @@ function show(html) {
 function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
-let selectedGame = read('wc-game', 'spy') === 'charades' ? 'charades' : 'spy';
+let selectedGame = read('wc-game', 'spy');
+if (!['spy', 'charades', 'three'].includes(selectedGame)) selectedGame = 'spy';
+let threeSize = 20;
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -54,7 +57,7 @@ function bindPicker() {
    setupError = null;
    setup();
   };
-  if (game && !['results', 'charadesResults'].includes(screen)) {
+  if (game && !['results', 'charadesResults'].includes(screen) && game.phase !== 'finished') {
    confirmAction('endTitle', 'switchGameText', 'switchGame', switchGame);
   } else switchGame();
  });
@@ -62,6 +65,7 @@ function bindPicker() {
 function setup() {
  document.body.classList.remove('charades-playing');
  if (selectedGame === 'charades') return charadesSetup();
+ if (selectedGame === 'three') return threeSetup();
  screen = 'setup';
  clearInterval(interval);
  game = null;
@@ -241,6 +245,54 @@ function charadesResults() {
  document.querySelector('#back').onclick = setup;
 }
 
+function threeSetup() {
+ clearInterval(interval); screen = 'threeSetup'; game = null;
+ show(`${top(t('threeOption'), t('threeTitle'), t('threeIntro'))}<div class="card"><ol>${[1, 2, 3].map(round => `<li><strong>${t('threeRound', {round})}</strong>: ${t('threeRule' + round)}</li>`).join('')}</ol><p>${t('threeRules')}</p><div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div><div class="field"><label for="three-size">${t('threeDeckSize')}</label><select id="three-size">${[10, 20, 30].map(size => `<option value="${size}" ${size === threeSize ? 'selected' : ''}>${size}</option>`).join('')}</select></div></div><button id="three-start" class="primary">${t('start')}</button>`);
+ document.querySelector('#three-size').onchange = event => { threeSize = Number(event.target.value); };
+ document.querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
+  settings.language = button.dataset.value; save('wc-settings', settings); threeSetup();
+ });
+ document.querySelector('#three-start').onclick = () => { game = createThreeRound(settings.language, threeSize); threeScreen(); };
+}
+function threeScoreboard() {
+ const totals = threeTotals(game);
+ return `<div class="grid three-scores">${totals.map((score, team) => `<div class="card"><span>${t('threeTeam', {team: team === 0 ? 'A' : 'B'})}</span><h2>${score}</h2></div>`).join('')}</div>`;
+}
+function threeScreen() {
+ clearInterval(interval); screen = 'threeScreen';
+ expireThreeTurn(game);
+ const playing = game.phase === 'playing';
+ document.body.classList.toggle('charades-playing', playing);
+ const team = t('threeTeam', {team: game.team === 0 ? 'A' : 'B'});
+ const heading = t('threeRound', {round: game.round});
+ const rule = t('threeRule' + game.round);
+ if (playing) {
+  show(`<div class="center"><p class="eyebrow">${heading} · ${team}</p><p>${rule}</p><div class="charades-stats"><span id="three-timer" role="timer" aria-label="${t('charadesTime')}"></span><span>${t('threeLeft', {count: game.remaining.length})}</span></div><div class="card secret charades-word">${word(game.remaining[0])}</div><div class="grid charades-controls"><button id="three-pass" class="secondary">${t('charadesPass')}</button><button id="three-correct" class="primary">${t('charadesCorrect')}</button></div><p class="hint">${t('threeTurnScore', {count: game.turnScore})}</p><button id="end" class="quiet">${t('end')}</button></div>`);
+  document.querySelector('#three-pass').onclick = () => { markThreeCard(game, false); threeScreen(); };
+  document.querySelector('#three-correct').onclick = () => { markThreeCard(game, true); threeScreen(); };
+  const tick = () => {
+   if (expireThreeTurn(game)) { document.querySelectorAll('dialog').forEach(dialog => dialog.close()); threeScreen(); }
+   else document.querySelector('#three-timer').textContent = `${remainingSeconds(game.deadline)}s`;
+  };
+  interval = setInterval(tick, 100); tick();
+ } else if (game.phase === 'finished') {
+  const totals = threeTotals(game);
+  const outcome = totals[0] === totals[1] ? t('threeTie') : t('threeWinner', {team: totals[0] > totals[1] ? 'A' : 'B'});
+  show(`${top(t('threeOption'), outcome, t('threeFinish'))}${threeScoreboard()}<div class="card">${game.scores.map((scores, i) => `<p>${t('threeRound', {round: i + 1})}: ${t('threeTeam', {team: 'A'})} ${scores[0]} · ${t('threeTeam', {team: 'B'})} ${scores[1]}</p>`).join('')}</div><button id="three-again" class="primary">${t('again')}</button><button id="three-back" class="secondary">${t('charadesBack')}</button>`);
+  document.querySelector('#three-again').onclick = () => { game = createThreeRound(game.settings.language, game.settings.size); threeScreen(); };
+  document.querySelector('#three-back').onclick = setup;
+ } else {
+  const ready = game.phase === 'ready';
+  show(`${top(heading, ready ? team : t(game.phase === 'roundEnd' ? 'threeRoundDone' : 'charadesDone'), ready ? rule : t('threeTurnScore', {count: game.turnScore}))}${threeScoreboard()}<div class="card"><p>${ready ? t('threeHandoff') : t(game.phase === 'roundEnd' ? 'threeReuse' : 'threeNextTeam')}</p><p class="hint">${t('threeLeft', {count: game.remaining.length})}</p></div><button id="three-next" class="primary">${t(ready ? 'threeBeginTurn' : 'threeContinue')}</button><button id="end" class="quiet">${t('end')}</button>`);
+  document.querySelector('#three-next').onclick = () => {
+   if (ready) startThreeTurn(game); else advanceThreeTurn(game);
+   threeScreen();
+  };
+ }
+ const endButton = document.querySelector('#end');
+ if (endButton) endButton.onclick = end;
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -248,7 +300,7 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };

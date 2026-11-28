@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy and Charades / 你比我猜. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, and Three-round guessing / 三轮猜词. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -37,3 +37,13 @@ Manual browser checks: complete both spy modes, all three languages, and both di
 ## Charades / 你比我猜
 
 Use the Spy / Charades switcher at the top of any game screen. Your selection is remembered on reload. Switching during a round asks before ending it; switching from settings or results opens the other game immediately. Choose Charades to begin. Pick English, Chinese (with pinyin), or both. Hold the phone facing your friends so only they can see the word. After a three-second countdown, friends mime each prompt without speaking or spelling; a friend taps Correct or Pass. Guess as many as possible in 60 seconds. The timer continues while the tab is hidden. Results show the score, passes, and reviewed words; Next round starts a fresh shuffled deck. The 1,514-prompt deck combines the original actions with every word from all three Spy difficulty levels, deduplicated by English and Chinese text. This includes challenging abstract words. All prompts include pinyin, work offline, and do not repeat within a round. Finishing the deck ends the round early.
+
+## Three-round guessing / 三轮猜词
+
+Choose Three rounds in the game switcher. Split into teams A and B and select a shared deck of 10, 20 (default), or 30 cards from the bilingual prompt library. Each team takes 60-second turns, rotating clue-givers within the team. Only the clue-giver sees the phone. Correct guesses score one point and remove the card for this round; passes return the card to the back. Unguessed cards remain available after time expires.
+
+1. Describe freely without saying, translating, or spelling the answer.
+2. Give one clue word per card; repetition is allowed, extra words and gestures are not.
+3. Act silently without words, sounds, or spelling.
+
+Each round ends only when every card has been guessed. The exact same deck is reshuffled for the next round, with the other team starting a fresh 60-second turn. Scores accumulate over all three rounds; final results show each round’s scores, totals, and the winning team or a tie. Handoff screens hide cards until the next clue-giver starts. Language changes preserve the timer and game state. The game works offline after assets are cached.
