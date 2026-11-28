@@ -1,7 +1,14 @@
 // Interface language is independent of the language used for secret words.
 export const messages = {
  en: {
-  title: 'Word Circle · Spy', brand: 'word circle', home: 'Word Circle home', tag: 'PASS & PLAY',
+  switchGame: 'Switch game', switchGameText: 'Switching games will end this round and open the other game’s settings.', charadesDeck: '{count} prompts: the original actions plus all Spy vocabulary, including challenging abstract words.',
+  gameChoice: 'Choose a game', spyOption: 'Spy · 谁是卧底', charadesOption: 'Charades · 你比我猜',
+  charadesTitle: 'You guess.<br>Your friends act.', charadesText: 'Hold the phone facing your friends so you cannot see the word. They act it out while you guess. Get as many as you can in 60 seconds.',
+  charadesRules: 'No talking or spelling! Ask a friend to tap Correct when you guess it, or Pass to skip. Turn the screen away before the countdown ends.',
+  charadesStart: 'Ready · start countdown', charadesReady: 'Face the screen toward your friends', charadesTime: 'Time left', charadesCorrect: 'Correct', charadesPass: 'Pass', charadesScore: '{count} correct', charadesPassed: '{count} passed',
+  charadesDone: 'Time’s up!', charadesEmpty: 'You finished the deck!', charadesResult: 'Pass the phone to the next guesser and try again.', charadesAgain: 'Next round · 60 seconds', charadesBack: 'Back to games',
+
+  title: 'Word Circle · Party games', brand: 'word circle', home: 'Word Circle home', tag: 'PASS & PLAY',
   languageSwitch: '切换为简体中文', footer: 'One phone. A few friends. A little suspicion.',
   offlineDefault: 'Made for your circle', offlineReady: 'Ready to play offline', offlineUnavailable: 'Offline saving unavailable in this browser',
   description: 'A bilingual pass-and-play word game for friends.',
@@ -40,7 +47,14 @@ export const messages = {
   errorMinutes: 'Choose between 1 and 20 minutes.', errorSettings: 'Please check your settings.'
  },
  zh: {
-  title: '词语圈 · 谁是卧底', brand: '词语圈', home: '词语圈首页', tag: '传手机，一起玩',
+  switchGame: '切换游戏', switchGameText: '切换游戏将结束本局，并打开另一个游戏的设置。', charadesDeck: '共 {count} 个词语：包含原有动作和谁是卧底的全部词汇，也有更具挑战的抽象词。',
+  gameChoice: '选择游戏', spyOption: '谁是卧底 · Spy', charadesOption: '你比我猜 · Charades',
+  charadesTitle: '朋友来比划，<br>你来猜！', charadesText: '把手机屏幕朝向朋友，自己不要看词语。朋友比划，你来猜。60秒内猜对越多越好！',
+  charadesRules: '不能说话，也不能拼字！猜对后请朋友点“猜对了”，不会就点“跳过”。倒计时结束前把屏幕转向朋友。',
+  charadesStart: '准备好了 · 开始倒计时', charadesReady: '请把屏幕朝向朋友', charadesTime: '剩余时间', charadesCorrect: '猜对了', charadesPass: '跳过', charadesScore: '猜对 {count} 个', charadesPassed: '跳过 {count} 个',
+  charadesDone: '时间到！', charadesEmpty: '所有词语都玩完了！', charadesResult: '把手机交给下一位猜词的朋友，再来一局！', charadesAgain: '下一局 · 60秒', charadesBack: '返回游戏选择',
+
+  title: '词语圈 · 聚会游戏', brand: '词语圈', home: '词语圈首页', tag: '传手机，一起玩',
   languageSwitch: 'Switch to English', footer: '一部手机，几个好友，谁是卧底？',
   offlineDefault: '和朋友围坐开玩', offlineReady: '已准备好，可离线游玩', offlineUnavailable: '此浏览器无法保存离线内容',
   description: '和朋友传递手机，一起玩的双语词语游戏。',

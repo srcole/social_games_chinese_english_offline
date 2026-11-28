@@ -1,3 +1,4 @@
+import { charadesWords, createCharades, markCharades } from './charades.js';
 import { defaults, validate, createGame, remainingSeconds } from './game.js';
 import { translate } from './i18n.js';
 
@@ -29,7 +30,8 @@ function updateChrome() {
  document.querySelector('#offline').textContent = t(offlineStatus);
 }
 function show(html) {
- app.innerHTML = html;
+ app.innerHTML = gamePicker() + html;
+ bindPicker();
  app.tabIndex = -1;
  app.focus({ preventScroll: true });
  window.scrollTo(0, 0);
@@ -37,7 +39,29 @@ function show(html) {
 function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
+let selectedGame = read('wc-game', 'spy') === 'charades' ? 'charades' : 'spy';
+function gamePicker() {
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+}
+function bindPicker() {
+ document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
+  const mode = button.dataset.game;
+  if (mode === selectedGame) return;
+  const switchGame = () => {
+   if (screen === 'setup') captureSettings();
+   selectedGame = mode;
+   save('wc-game', selectedGame);
+   setupError = null;
+   setup();
+  };
+  if (game && !['results', 'charadesResults'].includes(screen)) {
+   confirmAction('endTitle', 'switchGameText', 'switchGame', switchGame);
+  } else switchGame();
+ });
+}
 function setup() {
+ document.body.classList.remove('charades-playing');
+ if (selectedGame === 'charades') return charadesSetup();
  screen = 'setup';
  clearInterval(interval);
  game = null;
@@ -48,6 +72,7 @@ function setup() {
  <div class="field"><span class="field-label">${t('spyMode')}</span>${choice('spyMode', [['blank', 'blank'], ['related', 'related']])}<p id="spy-hint" class="hint"></p></div></div>
  <div class="card"><h2 class="section-title">${t('discussionTitle')}</h2>${choice('discussion', [['rounds', 'rounds'], ['timer', 'timer']])}<div id="minutes-field" class="field"><label for="minutes">${t('minutes')}</label><input id="minutes" name="minutes" type="number" min="1" max="20" value="${settings.minutes}" required inputmode="numeric"></div><p id="discussion-hint" class="hint"></p></div>
  <p id="error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary" type="submit">${t('start')}</button><p class="hint center">${t('seating')}</p></form>`);
+ bindPicker();
  document.querySelector('#difficulty').value = settings.difficulty;
  const hints = () => {
   document.querySelector('#spy-hint').textContent = t(settings.spyMode === 'blank' ? 'blankHint' : 'relatedHint');
@@ -164,6 +189,58 @@ function results() {
  document.querySelector('#settings-button').onclick = setup;
 }
 
+function charadesSetup() {
+ clearInterval(interval);
+ screen = 'charadesSetup'; game = null;
+ show(`${top(t('charadesOption'), t('charadesTitle'), t('charadesText'))}<div class="card"><p>${t('charadesRules')}</p><p class="hint">${t('charadesDeck', {count: charadesWords.length})}</p><div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div></div><button id="charades-start" class="primary">${t('charadesStart')}</button>`);
+ bindPicker();
+ document.querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
+  settings.language = button.dataset.value; save('wc-settings', settings); charadesSetup();
+ });
+ document.querySelector('#charades-start').onclick = startCharades;
+}
+function startCharades() {
+ game = createCharades(settings.language);
+ deadline = Date.now() + 3000;
+ charadesReady();
+}
+function charadesReady() {
+ screen = 'charadesReady';
+ show(`<div class="center">${top(t('charadesOption'), t('charadesReady'), t('charadesRules'))}<div id="ready-count" class="timer" role="timer"></div><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#end').onclick = end;
+ const tickReady = () => {
+  const seconds = remainingSeconds(deadline);
+  if (!seconds) { game.deadline = deadline + 60000; charadesPlay(); }
+  else document.querySelector('#ready-count').textContent = seconds;
+ };
+ clearInterval(interval); interval = setInterval(tickReady, 100); tickReady();
+}
+function charadesPlay() {
+ clearInterval(interval);
+ if (!remainingSeconds(game.deadline) || game.index === game.deck.length) return charadesResults();
+ screen = 'charadesPlay';
+ document.body.classList.add('charades-playing');
+ show(`<div class="center"><div class="charades-stats"><span id="charades-timer" role="timer" aria-label="${t('charadesTime')}"></span><span>${t('charadesScore', {count: game.correct})}</span></div><div class="card secret charades-word">${word(game.deck[game.index])}</div><div class="grid charades-controls"><button id="pass" class="secondary">${t('charadesPass')}</button><button id="correct" class="primary">${t('charadesCorrect')}</button></div><button id="end" class="quiet">${t('end')}</button></div>`);
+ const mark = correct => { markCharades(game, correct); charadesPlay(); };
+ document.querySelector('#pass').onclick = () => mark(false);
+ document.querySelector('#correct').onclick = () => mark(true);
+ document.querySelector('#end').onclick = end;
+ const tickRound = () => {
+  const seconds = remainingSeconds(game.deadline);
+  if (!seconds) charadesResults();
+  else document.querySelector('#charades-timer').textContent = `${seconds}s`;
+ };
+ interval = setInterval(tickRound, 100); tickRound();
+}
+function charadesResults() {
+ clearInterval(interval); screen = 'charadesResults';
+ document.body.classList.remove('charades-playing');
+ document.querySelectorAll('dialog').forEach(dialog => dialog.close());
+ show(`<div class="center">${top(t('charadesOption'), t(game.index === game.deck.length ? 'charadesEmpty' : 'charadesDone'), t('charadesResult'))}<div class="card"><h2>${t('charadesScore', {count: game.correct})}</h2><p>${t('charadesPassed', {count: game.passed})}</p></div><button id="again" class="primary">${t('charadesAgain')}</button><button id="back" class="secondary">${t('charadesBack')}</button></div>${game.answers.map(answer => `<div class="result-word"><p>${t(answer.correct ? 'charadesCorrect' : 'charadesPass')}</p>${word(answer.word)}</div>`).join('')}`);
+ document.querySelector('#again').onclick = startCharades;
+ document.querySelector('#back').onclick = setup;
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -171,7 +248,7 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };

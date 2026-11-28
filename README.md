@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual pass-and-play Spy game. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy and Charades / 你比我猜. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -33,3 +33,7 @@ When updating deployed files, bump the cache name in `sw.js` so returning device
 `game.js` contains independent game rules. `vocabulary.js` combines the original 20 pairs per difficulty with 300 additional pairs per difficulty from `vocabulary-expansion.js`, and another 300 pairs per difficulty from `vocabulary-expansion-2.js`, for 620 per level and 1,860 total. The first expansion has 30 themed groups of five words per level; each group supplies ten distinct related pairings. The second expansion adds 300 entirely new words per level (900 total), arranged into 75 groups of four. Each group supplies four adjacent pairs, including the last word paired with the first. Existing pair IDs remain unchanged. All words include English, Simplified Chinese, and tone-marked pinyin. `app.js` contains screens and interaction; `i18n.js` contains English and Simplified Chinese interface text. `style.css` contains shared styling for future games.
 
 Manual browser checks: complete both spy modes, all three languages, and both discussion modes; verify the handoff contains no secret; switch tabs while a word is shown; test timer pause/resume and expiration; cancel and confirm results; reload offline after an HTTPS visit. Test small phone widths and large text settings.
+
+## Charades / 你比我猜
+
+Use the Spy / Charades switcher at the top of any game screen. Your selection is remembered on reload. Switching during a round asks before ending it; switching from settings or results opens the other game immediately. Choose Charades to begin. Pick English, Chinese (with pinyin), or both. Hold the phone facing your friends so only they can see the word. After a three-second countdown, friends mime each prompt without speaking or spelling; a friend taps Correct or Pass. Guess as many as possible in 60 seconds. The timer continues while the tab is hidden. Results show the score, passes, and reviewed words; Next round starts a fresh shuffled deck. The 1,514-prompt deck combines the original actions with every word from all three Spy difficulty levels, deduplicated by English and Chinese text. This includes challenging abstract words. All prompts include pinyin, work offline, and do not repeat within a round. Finishing the deck ends the round early.
