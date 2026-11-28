@@ -1,0 +1,34 @@
+# Word Circle
+
+A phone-first, bilingual pass-and-play Spy game. No dependencies or accounts.
+
+## Run locally
+
+Run `npm start` (requires Python 3 and Node/npm), then open http://localhost:8080.
+Alternatively, run `python3 -m http.server 8080 --bind 0.0.0.0`.
+
+To play on your phone, connect the phone and computer to the same Wi-Fi, find the computer's local IP in its Wi-Fi settings, and open `http://YOUR-COMPUTER-IP:8080` in Chrome. Keep the server running. Allow local network access if prompted. Stop the server with Ctrl+C.
+
+## Offline use
+
+For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
+
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `game.js`, `vocabulary.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+
+## Rules and defaults
+
+- Five players (3–30), one spy, both languages, Medium vocabulary.
+- Spies either receive no word and know their role, or receive a related word without a role label.
+- Simplified Chinese always includes tone-marked pinyin.
+- Each player reveals privately, then hides the screen before handing off.
+- Default discussion is untimed: everyone describes their word, then votes. Repeat as desired. Players track eliminations aloud. Any spies remaining at the end win; otherwise the group wins.
+- Optional timed discussion lasts 1–20 minutes (initially 5), with pause/resume. Time expiry prompts voting and does not expose secrets.
+- The results reveal needs confirmation. No automatic winner is claimed because voting happens offline.
+
+## Development
+
+`npm test` runs the game logic tests with Node's built-in test runner. `node --check app.js` checks browser entry-point syntax.
+
+`game.js` contains independent game rules. `vocabulary.js` contains 20 related pairs per difficulty, with English, Simplified Chinese, and pinyin. `app.js` contains screens and interaction. `style.css` contains shared styling for future games.
+
+Manual browser checks: complete both spy modes, all three languages, and both discussion modes; verify the handoff contains no secret; switch tabs while a word is shown; test timer pause/resume and expiration; cancel and confirm results; reload offline after an HTTPS visit. Test small phone widths and large text settings.

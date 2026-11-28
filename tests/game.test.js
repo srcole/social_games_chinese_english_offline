@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { defaults,validate,createGame,remainingSeconds } from '../game.js';
+import { vocabulary } from '../vocabulary.js';
+test('defaults and settings boundaries',()=>{assert.equal(defaults.difficulty,'medium');assert.equal(defaults.discussion,'rounds');for(const players of [3,30])for(const spies of [1,players-1])validate({...defaults,players,spies});for(const update of [{players:2},{players:31},{players:3.5},{spies:0},{spies:5},{minutes:0},{minutes:21},{language:'bad'}])assert.throws(()=>validate({...defaults,...update}));});
+test('every size and spy mode assigns exact roles and shared words',()=>{for(let players=3;players<=30;players++)for(let spies=1;spies<players;spies++)for(const spyMode of ['blank','related']){const game=createGame({...defaults,players,spies,spyMode});assert.equal(game.players.length,players);assert.equal(game.players.filter(p=>p.spy).length,spies);for(const p of game.players)assert.equal(p.word,p.spy?(spyMode==='blank'?null:game.words[1]):game.words[0]);assert.notEqual(game.words[0].en,game.words[1].en);}});
+test('recent words are avoided and exhausted pools recover',()=>{const pool=vocabulary.medium;const recent=pool.slice(0,-1).map(p=>p.id);assert.equal(createGame(defaults,recent).pairId,pool.at(-1).id);assert.ok(createGame(defaults,pool.map(p=>p.id)));});
+test('vocabulary pairs have complete bilingual content',()=>{for(const pairs of Object.values(vocabulary)){assert.ok(pairs.length>=20);assert.equal(new Set(pairs.map(p=>p.id)).size,pairs.length);for(const pair of pairs){assert.equal(pair.words.length,2);for(const word of pair.words)for(const field of ['en','zh','pinyin'])assert.ok(word[field]);}}});
+test('timer uses elapsed wall time and never goes negative',()=>{assert.equal(remainingSeconds(61000,1000),60);assert.equal(remainingSeconds(61000,60500),1);assert.equal(remainingSeconds(61000,99999),0);});
