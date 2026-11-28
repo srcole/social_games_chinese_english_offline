@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#152c28"/><circle cx="96" cy="96" r="57" fill="none" stroke="#d8f387" stroke-width="12"/><circle cx="96" cy="96" r="26" fill="#d8f387"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">Word Circle — cheeky winking speech bubble</title>
+  <rect width="192" height="192" rx="44" fill="#152c28"/>
+  <path d="M96 24c-41 0-70 27-70 62 0 24 13 43 34 54l-7 29 35-20h8c41 0 70-27 70-63s-29-62-70-62Z" fill="#d8f387"/>
+  <ellipse cx="68" cy="78" rx="9" ry="13" fill="#152c28"/>
+  <path d="m112 79 10-7 10 7" fill="none" stroke="#152c28" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M66 104h63c-2 22-15 34-32 34s-29-13-31-34Z" fill="#152c28"/>
+  <path d="M98 119h24v10c0 9-5 15-12 15s-12-6-12-15Z" fill="#ff8e9e"/>
+</svg>
