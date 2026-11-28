@@ -122,8 +122,15 @@ try {
  assert(get('#settings'), 'Spy remains available');
  frame.contentWindow.Date.now = realNow;
  click('[data-game="three"]');
+ assert(get('#three-size').type === 'number' && get('#three-size').value === '30', 'deck size is numeric and defaults to 30');
+ set('#three-size', '0'); click('#three-start');
+ assert(get('#three-size'), 'invalid deck size prevents starting');
+ set('#three-size', '17');
+ get('#three-size').dispatchEvent(new frame.contentWindow.Event('input'));
+ switchLanguage();
+ assert(get('#three-size').value === '17', 'custom deck size survives language switch');
  set('#three-size', '10');
- get('#three-size').dispatchEvent(new frame.contentWindow.Event('change'));
+ get('#three-size').dispatchEvent(new frame.contentWindow.Event('input'));
  click('#three-start');
  assert(!get('.secret'), 'three-round handoff hides the shared deck');
  click('#three-next');

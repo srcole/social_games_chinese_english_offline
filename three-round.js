@@ -7,8 +7,8 @@ function shuffle(words, random) {
  }
  return deck;
 }
-export function createThreeRound(language = 'both', size = 20, random = Math.random) {
- if (!['en', 'zh', 'both'].includes(language) || ![10, 20, 30].includes(size)) throw new Error('Invalid three-round settings');
+export function createThreeRound(language = 'both', size = 30, random = Math.random) {
+ if (!['en', 'zh', 'both'].includes(language) || !Number.isInteger(size) || size < 1 || size > charadesWords.length) throw new Error('Invalid three-round settings');
  const deck = shuffle(charadesWords, random).slice(0, size);
  return {settings: {language, size}, deck, remaining: [...deck], round: 1, team: 0,
   scores: [[0, 0], [0, 0], [0, 0]], turnScore: 0, deadline: null, phase: 'ready'};

@@ -1,16 +1,18 @@
 import test from 'node:test';
+import { charadesWords } from '../charades.js';
 import assert from 'node:assert/strict';
 import { createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from '../three-round.js';
 
 test('three-round settings create a unique bilingual shared deck', () => {
- for (const size of [10, 20, 30]) {
+ assert.equal(createThreeRound().deck.length, 30);
+ for (const size of [1, 17, 30, 45, charadesWords.length]) {
   const game = createThreeRound('zh', size);
   assert.equal(game.deck.length, size);
   assert.equal(new Set(game.deck).size, size);
   assert.equal(game.settings.language, 'zh');
   assert.ok(game.deck.every(w => w.en && w.zh && w.pinyin));
  }
- assert.throws(() => createThreeRound('both', 0));
+ for (const size of [0, -1, 1.5, NaN, Infinity, charadesWords.length + 1]) assert.throws(() => createThreeRound('both', size));
  assert.throws(() => createThreeRound('invalid'));
 });
 test('passes preserve cards; expiry rejects late points and hands off without losing the pile', () => {

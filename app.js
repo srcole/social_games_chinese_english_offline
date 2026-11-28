@@ -42,7 +42,7 @@ function choice(key, options) {
 }
 let selectedGame = read('wc-game', 'spy');
 if (!['spy', 'charades', 'three'].includes(selectedGame)) selectedGame = 'spy';
-let threeSize = 20;
+let threeSize = 30;
 function gamePicker() {
  return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
@@ -247,12 +247,17 @@ function charadesResults() {
 
 function threeSetup() {
  clearInterval(interval); screen = 'threeSetup'; game = null;
- show(`${top(t('threeOption'), t('threeTitle'), t('threeIntro'))}<div class="card"><ol>${[1, 2, 3].map(round => `<li><strong>${t('threeRound', {round})}</strong>: ${t('threeRule' + round)}</li>`).join('')}</ol><p>${t('threeRules')}</p><div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div><div class="field"><label for="three-size">${t('threeDeckSize')}</label><select id="three-size">${[10, 20, 30].map(size => `<option value="${size}" ${size === threeSize ? 'selected' : ''}>${size}</option>`).join('')}</select></div></div><button id="three-start" class="primary">${t('start')}</button>`);
- document.querySelector('#three-size').onchange = event => { threeSize = Number(event.target.value); };
+ show(`${top(t('threeOption'), t('threeTitle'), t('threeIntro'))}<div class="card"><ol>${[1, 2, 3].map(round => `<li><strong>${t('threeRound', {round})}</strong>: ${t('threeRule' + round)}</li>`).join('')}</ol><p>${t('threeRules')}</p><div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div><div class="field"><label for="three-size">${t('threeDeckSize')}</label><input id="three-size" type="number" min="1" max="${charadesWords.length}" step="1" value="${threeSize}" required inputmode="numeric"></div></div><button id="three-start" class="primary">${t('start')}</button>`);
+ document.querySelector('#three-size').oninput = event => { threeSize = event.target.value === '' ? '' : Number(event.target.value); };
  document.querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
   settings.language = button.dataset.value; save('wc-settings', settings); threeSetup();
  });
- document.querySelector('#three-start').onclick = () => { game = createThreeRound(settings.language, threeSize); threeScreen(); };
+ document.querySelector('#three-start').onclick = () => {
+  const sizeInput = document.querySelector('#three-size');
+  if (!sizeInput.reportValidity()) return;
+  threeSize = Number(sizeInput.value);
+  game = createThreeRound(settings.language, threeSize); threeScreen();
+ };
 }
 function threeScoreboard() {
  const totals = threeTotals(game);

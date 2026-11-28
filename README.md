@@ -40,7 +40,7 @@ Use the Spy / Charades switcher at the top of any game screen. Your selection is
 
 ## Three-round guessing / 三轮猜词
 
-Choose Three rounds in the game switcher. Split into teams A and B and select a shared deck of 10, 20 (default), or 30 cards from the bilingual prompt library. Each team takes 60-second turns, rotating clue-givers within the team. Only the clue-giver sees the phone. Correct guesses score one point and remove the card for this round; passes return the card to the back. Unguessed cards remain available after time expires.
+Choose Three rounds in the game switcher. Split into teams A and B and enter a shared deck size (default 30, any whole number from 1 to the available prompt count) from the bilingual prompt library. Each team takes 60-second turns, rotating clue-givers within the team. Only the clue-giver sees the phone. Correct guesses score one point and remove the card for this round; passes return the card to the back. Unguessed cards remain available after time expires.
 
 1. Describe freely without saying, translating, or spelling the answer.
 2. Give one clue word per card; repetition is allowed, extra words and gestures are not.
