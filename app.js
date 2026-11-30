@@ -1,3 +1,4 @@
+import { createWink, startWink, expireWink, actWink } from './wink.js';
 import { createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
 import { charadesWords, createCharades, markCharades } from './charades.js';
 import { defaults, validate, createGame, remainingSeconds } from './game.js';
@@ -41,10 +42,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30;
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -64,6 +65,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing');
+ if (selectedGame === 'wink') return winkSetup();
  if (selectedGame === 'charades') return charadesSetup();
  if (selectedGame === 'three') return threeSetup();
  screen = 'setup';
@@ -298,6 +300,62 @@ function threeScreen() {
  if (endButton) endButton.onclick = end;
 }
 
+let winkPlayers = 5, winkMinutes = 4, winkAuto = true;
+function winkRules() { return `<ol>${['winkRule1', 'winkRule2', 'winkRule3', 'winkRule4'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function winkSetup() {
+ clearInterval(interval); screen = 'winkSetup'; game = null;
+ show(`${top(t('winkOption'), t('winkTitle'), t('winkIntro'))}<div class="card">${winkRules()}</div><form id="wink-settings" novalidate><div class="card grid"><div><label for="wink-players">${t('players')} · 3–30</label><input id="wink-players" type="number" min="3" max="30" value="${winkPlayers}"></div><div><label for="wink-minutes">${t('winkMinutes')}</label><input id="wink-minutes" type="number" min="1" max="60" value="${winkMinutes}"></div></div><p class="hint">${t('winkDefault')}</p><button id="wink-auto" type="button" class="quiet">${t('winkAuto')}</button><p id="error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button><p class="hint center">${t('seating')}</p></form>`);
+ document.querySelector('#wink-players').oninput = e => { winkPlayers = Number(e.target.value); if (winkAuto) { winkMinutes = winkPlayers - 1; document.querySelector('#wink-minutes').value = winkMinutes; } };
+ document.querySelector('#wink-minutes').oninput = e => { winkMinutes = Number(e.target.value); winkAuto = false; };
+ document.querySelector('#wink-auto').onclick = () => { winkAuto = true; winkMinutes = winkPlayers - 1; winkSetup(); };
+ document.querySelector('#wink-settings').onsubmit = e => {
+  e.preventDefault();
+  winkPlayers = Number(document.querySelector('#wink-players').value); winkMinutes = Number(document.querySelector('#wink-minutes').value);
+  try { game = createWink(winkPlayers, winkMinutes); setupError = null; player = 0; winkHandoff(); }
+  catch (error) { setupError = error.message; document.querySelector('#error').textContent = t(setupError); }
+ };
+}
+function winkHandoff() {
+ screen = 'winkHandoff';
+ show(`<div class="center">${top(playerLabel(), t('passTo', {player: player + 1}), t('winkPrivacy'))}<div class="card"><div class="seal" aria-hidden="true">◎</div><h2>${t('winkHidden')}</h2></div><button id="wink-reveal" class="primary">${t('winkReveal')}</button><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#wink-reveal').onclick = winkSecret; document.querySelector('#end').onclick = end;
+}
+function winkSecret() {
+ screen = 'winkSecret'; const role = game.players[player].role;
+ show(`<div class="center">${top(playerLabel(), t('secretTitle'), t('winkPrivacy'))}<div class="card secret"><h2>${t('winkRole_' + role)}</h2><p>${t('winkHelp_' + role)}</p></div><button id="wink-next" class="primary">${t(player === game.players.length - 1 ? 'winkHideReady' : 'hideNext')}</button><p class="hint">${t('hideHint')}</p></div>`);
+ document.querySelector('#wink-next').onclick = () => { player++; if (player < game.players.length) winkHandoff(); else winkReady(); };
+}
+function winkReady() {
+ screen = 'winkReady';
+ show(`${top(t('winkOption'), t('winkReady'), t('winkIntro'))}<div class="card">${winkRules()}</div><button id="wink-begin" class="primary">${t('winkBegin', {minutes: game.settings.minutes})}</button><button id="end" class="quiet">${t('end')}</button>`);
+ document.querySelector('#wink-begin').onclick = () => { startWink(game); winkPlay(); }; document.querySelector('#end').onclick = end;
+}
+function winkPlay() {
+ clearInterval(interval); expireWink(game);
+ if (game.phase === 'finished') return winkResults();
+ screen = 'winkPlay';
+ show(`${top(t('winkOption'), t('winkPlaying'), t('winkPublic'))}<div class="card center"><div id="wink-timer" class="timer" role="timer" aria-label="${t('winkTime')}"></div><p>${t('winkProgress', {count: game.received.length, total: game.settings.players - 2})}</p></div><div class="card"><label for="wink-person">${t('winkPerson')}</label><select id="wink-person">${game.players.map(p => `<option value="${p.number}">${t('player', {player: p.number})}</option>`).join('')}</select><button id="wink-receive" class="secondary">${t('winkReceive')}</button><button id="wink-guess" class="secondary">${t('winkGuess')}</button><p id="wink-feedback" role="status"></p></div><div class="card">${winkRules()}</div><button id="end" class="quiet">${t('end')}</button>`);
+ const action = type => {
+  const number = Number(document.querySelector('#wink-person').value);
+  confirmAction(type === 'guess' ? 'winkGuess' : 'winkReceive', type === 'guess' ? 'winkGuessConfirm' : 'winkReceiveConfirm', type === 'guess' ? 'winkGuess' : 'winkReceive', () => {
+   const accepted = actWink(game, type, number); winkPlay();
+   if (!accepted && game.phase !== 'finished') document.querySelector('#wink-feedback').textContent = t('winkInvalidReceive');
+  });
+ };
+ document.querySelector('#wink-receive').onclick = () => action('receive'); document.querySelector('#wink-guess').onclick = () => action('guess'); document.querySelector('#end').onclick = end;
+ const tick = () => {
+  if (expireWink(game)) { document.querySelectorAll('dialog').forEach(d => d.close()); winkResults(); return; }
+  const seconds = remainingSeconds(game.deadline);
+  document.querySelector('#wink-timer').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+ };
+ interval = setInterval(tick, 250); tick();
+}
+function winkResults() {
+ clearInterval(interval); screen = 'winkResults';
+ show(`${top(t('winkOption'), t(['caught', 'timeout'].includes(game.outcome) ? 'winkDetectiveWins' : 'winkTeamWins'), t('winkOutcome_' + game.outcome))}<div class="card">${game.players.map(p => `<p>${t('player', {player: p.number})}: ${t('winkRole_' + p.role)}</p>`).join('')}</div><button id="wink-again" class="primary">${t('again')}</button><button id="wink-back" class="secondary">${t('changeSettings')}</button>`);
+ document.querySelector('#wink-again').onclick = () => { game = createWink(game.settings.players, game.settings.minutes); player = 0; winkHandoff(); }; document.querySelector('#wink-back').onclick = setup;
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -305,13 +363,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'secret') handoff(); });
-window.addEventListener('pagehide', () => { if (screen === 'secret') handoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();

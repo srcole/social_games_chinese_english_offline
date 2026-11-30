@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, and Three-round guessing / 三轮猜词. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, and Secret Wink / 秘密眨眼. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `wink.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -47,3 +47,7 @@ Choose Three rounds in the game switcher. Split into teams A and B and enter a s
 3. Act silently without words, sounds, or spelling.
 
 Each round ends only when every card has been guessed. The exact same deck is reshuffled for the next round, with the other team starting a fresh 60-second turn. Scores accumulate over all three rounds; final results show each round’s scores, totals, and the winning team or a tie. Handoff screens hide cards until the next clue-giver starts. Language changes preserve the timer and game state. The game works offline after assets are cached.
+
+## Secret Wink / 秘密眨眼
+
+For 3–30 players: one secret Messenger, one secret Detective, and everyone else a Contact. Pass the phone to view and hide each role. The timer starts only after everyone is ready, and defaults to Contacts + 1 minutes (customizable from 1–60). The Messenger must identify and wink at every Contact. Each Contact waits briefly, then says “Message received” once; record their player number on the phone. All Contacts must acknowledge before the deadline for their team and the Messenger to win. The Detective can make one accusation at any time, including when spotting a wink: correct wins immediately, wrong loses immediately. Timeout is a Detective win. Players judge physical signals and record spoken actions promptly; the app cannot detect winks. Language changes preserve roles and the deadline, and leaving a revealed role hides it.
