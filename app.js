@@ -1,6 +1,6 @@
 import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveMafiaNight, voteMafia } from './mafia.js';
 import { createWink, startWink, expireWink, actWink } from './wink.js';
-import { threeLevels, threePools, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
+import { threeLevels, threePools, threeWordCount, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
 import { charadesWords, createCharades, markCharades } from './charades.js';
 import { defaults, validate, createGame, remainingSeconds } from './game.js';
 import { translate } from './i18n.js';
@@ -253,7 +253,7 @@ function threeSetup() {
  clearInterval(interval); screen = 'threeSetup'; game = null;
  show(`${top(t('threeOption'), t('threeTitle'), t('threeIntro'))}<div class="card"><ol>${[1, 2, 3].map(round => `<li><strong>${t('threeRound', {round})}</strong>: ${t('threeRule' + round)}</li>`).join('')}</ol><p>${t('threeRules')}</p><div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div>
  <div class="field"><label for="three-mode">${t('difficulty')}</label><select id="three-mode">${['mixed', ...threeLevels, 'custom'].map(mode => `<option value="${mode}">${t('threeDifficulty_' + mode)}</option>`).join('')}</select><p class="hint">${t('threeMixHint')}</p></div>
- <div class="field"><label for="three-size">${t('threeDeckSize')}</label><input id="three-size" type="number" min="1" max="${threePools[threeMode]?.length || charadesWords.length}" step="1" value="${threeSize}" required inputmode="numeric" ${threeMode === 'custom' ? 'disabled' : ''}></div>
+ <div class="field"><label for="three-size">${t('threeDeckSize')}</label><input id="three-size" type="number" min="1" max="${threePools[threeMode]?.length || threeWordCount}" step="1" value="${threeSize}" required inputmode="numeric" ${threeMode === 'custom' ? 'disabled' : ''}></div>
  <div id="three-counts">${threeLevels.map(level => `<div class="field"><label for="three-${level}">${t('threeDifficulty_' + level)} · ${t('threeAvailable', {count: threePools[level].length})}</label><input id="three-${level}" type="number" min="0" max="${threePools[level].length}" step="1" value="${threeCounts[level]}" required inputmode="numeric" ${threeMode === 'custom' ? '' : 'disabled'}></div>`).join('')}</div></div><p id="three-error" class="error" role="alert"></p><button id="three-start" class="primary">${t('start')}</button>`);
  document.querySelector('#three-mode').value = threeMode;
  const updateCounts = () => {
@@ -263,7 +263,7 @@ function threeSetup() {
    document.querySelector('#three-size').value = threeSize;
   } else {
    threeSize = Number(document.querySelector('#three-size').value);
-   if (Number.isInteger(threeSize) && threeSize > 0 && threeSize <= charadesWords.length) {
+   if (Number.isInteger(threeSize) && threeSize > 0 && threeSize <= threeWordCount) {
     threeCounts = threeMode === 'mixed' ? defaultThreeCounts(threeSize) : Object.fromEntries(threeLevels.map(level => [level, level === threeMode ? threeSize : 0]));
     for (const level of threeLevels) document.querySelector('#three-' + level).value = threeCounts[level];
    }

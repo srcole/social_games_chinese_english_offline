@@ -1,3 +1,4 @@
+import { threeRoundExpansion } from './three-round-vocabulary.js';
 import { charadesWords } from './charades.js';
 import { vocabulary } from './vocabulary.js';
 export const threeLevels = ['easy', 'medium', 'hard'];
@@ -8,9 +9,10 @@ for (const level of threeLevels) for (const pair of vocabulary[level]) for (cons
  if (!levels.has(key(word))) levels.set(key(word), level);
 }
 export const threePools = Object.fromEntries(threeLevels.map(level => [level,
- charadesWords.filter(word => (levels.get(key(word)) || 'easy') === level)]));
+ [...charadesWords.filter(word => (levels.get(key(word)) || 'easy') === level), ...threeRoundExpansion[level]]]));
+export const threeWordCount = threeLevels.reduce((total, level) => total + threePools[level].length, 0);
 export function defaultThreeCounts(size = 30) {
- if (!Number.isInteger(size) || size < 1 || size > charadesWords.length) throw new Error('Invalid three-round size');
+ if (!Number.isInteger(size) || size < 1 || size > threeWordCount) throw new Error('Invalid three-round size');
  const medium = Math.round(size / 2), easy = Math.ceil((size - medium) / 2);
  const counts = {easy, medium, hard: size - medium - easy};
  for (const level of threeLevels) counts[level] = Math.min(counts[level], threePools[level].length);
@@ -30,7 +32,7 @@ function shuffle(words, random) {
  return deck;
 }
 export function createThreeRound(language = 'both', size = 30, random = Math.random, counts = defaultThreeCounts(size)) {
- if (!['en', 'zh', 'both'].includes(language) || !Number.isInteger(size) || size < 1 || size > charadesWords.length) throw new Error('Invalid three-round settings');
+ if (!['en', 'zh', 'both'].includes(language) || !Number.isInteger(size) || size < 1 || size > threeWordCount) throw new Error('Invalid three-round settings');
  if (!counts || threeLevels.some(level => !Number.isInteger(counts[level]) || counts[level] < 0 || counts[level] > threePools[level].length)
   || threeLevels.reduce((sum, level) => sum + counts[level], 0) !== size) throw new Error('Invalid three-round difficulty counts');
  const deck = shuffle(threeLevels.flatMap(level => shuffle(threePools[level], random).slice(0, counts[level])), random);

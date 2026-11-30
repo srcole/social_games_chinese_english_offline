@@ -123,6 +123,8 @@ try {
  frame.contentWindow.Date.now = realNow;
  click('[data-game="three"]');
  assert(get('#three-size').type === 'number' && get('#three-size').value === '30', 'deck size is numeric and defaults to 30');
+ assert(get('#three-size').max === '3014', 'Three rounds allows the expanded library size');
+ assert(get('#three-easy').max === '1034' && get('#three-medium').max === '990' && get('#three-hard').max === '990', 'difficulty controls include all 1500 new prompts');
  assert(get('#three-easy').value === '8' && get('#three-medium').value === '15' && get('#three-hard').value === '7', 'default difficulty mix is 8/15/7');
  const changeMode = mode => { set('#three-mode', mode); get('#three-mode').dispatchEvent(new frame.contentWindow.Event('change')); };
  changeMode('hard');
