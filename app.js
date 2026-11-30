@@ -1,3 +1,4 @@
+import { foreheadDefaults, validateForehead, createForehead, foreheadTurn, startForeheadTurn, syncForehead, markForehead, advanceForehead } from './forehead.js';
 import { detourDefaults, validateDetour, createDetour, detourTurn, startDetourTurn, expireDetour, markDetour, advanceDetour } from './detour.js';
 import { sketchDefaults, validateSketch, createSketch, startSketch, sketchTurn, advanceSketch, voteSketch, revealSketchGuess, judgeSketchGuess } from './sketch.js';
 import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveMafiaNight, voteMafia } from './mafia.js';
@@ -45,10 +46,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -67,7 +68,8 @@ function bindPicker() {
  });
 }
 function setup() {
- document.body.classList.remove('charades-playing');
+ document.body.classList.remove('charades-playing', 'forehead-playing');
+ if (selectedGame === 'forehead') return foreheadSetup();
  if (selectedGame === 'detour') return detourSetup();
  if (selectedGame === 'sketch') return sketchSetup();
  if (selectedGame === 'mafia') return mafiaSetup();
@@ -633,6 +635,76 @@ function hideDetourCard() {
  }
 }
 
+let foreheadSettings = {...foreheadDefaults, ...read('wc-forehead-settings', {})}, foreheadCovered = false;
+try { validateForehead(foreheadSettings); } catch { foreheadSettings = {...foreheadDefaults}; }
+function foreheadSetup() {
+ clearInterval(interval); screen = 'foreheadSetup'; game = null; foreheadCovered = false;
+ show(`${top(t('foreheadOption'), t('foreheadTitle'), t('foreheadIntro'))}<form id="forehead-settings" novalidate><div class="card"><div class="grid">${[['players', 'foreheadPlayers', 2, 30], ['seconds', 'foreheadSeconds', 30, 180], ['rounds', 'foreheadRounds', 1, 10]].map(([key, label, min, max]) => `<div><label for="forehead-${key}">${t(label)}</label><input id="forehead-${key}" type="number" min="${min}" max="${max}" step="1" value="${foreheadSettings[key]}" required inputmode="numeric"></div>`).join('')}</div><div class="field"><label for="forehead-difficulty">${t('difficulty')}</label><select id="forehead-difficulty">${['easy', 'medium', 'hard'].map(level => `<option value="${level}">${t(level)} · ${threePools[level].length}</option>`).join('')}</select><p class="hint">${t('foreheadDeckHint')}</p></div><div class="field"><label for="forehead-language">${t('language')}</label><select id="forehead-language">${[['en', 'english'], ['zh', 'chinese'], ['both', 'both']].map(([value, key]) => `<option value="${value}">${t(key)}</option>`).join('')}</select><p class="hint">${t('chineseHint')}</p></div><div class="field"><label for="forehead-clues">${t('foreheadClues')}</label><select id="forehead-clues">${['describe', 'act', 'either'].map(mode => `<option value="${mode}">${t('foreheadMode_' + mode)}</option>`).join('')}</select><p id="forehead-clue-hint" class="hint"></p></div></div><div class="card"><p>${t('foreheadRules')}</p><p>${t('foreheadControls')}</p></div><p id="forehead-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button></form>`);
+ for (const key of ['difficulty', 'language', 'clues']) document.querySelector('#forehead-' + key).value = foreheadSettings[key];
+ const capture = () => {
+  for (const key of ['players', 'seconds', 'rounds', 'difficulty', 'language', 'clues']) foreheadSettings[key] = document.querySelector('#forehead-' + key).value;
+  document.querySelector('#forehead-clue-hint').textContent = t('foreheadRule_' + foreheadSettings.clues);
+ };
+ document.querySelector('#forehead-clue-hint').textContent = t('foreheadRule_' + foreheadSettings.clues);
+ document.querySelectorAll('#forehead-settings input, #forehead-settings select').forEach(el => { el.oninput = capture; el.onchange = capture; });
+ document.querySelector('#forehead-settings').onsubmit = event => {
+  event.preventDefault(); capture();
+  const candidate = {...foreheadSettings};
+  for (const key of ['players', 'seconds', 'rounds']) candidate[key] = Number(candidate[key]);
+  try { validateForehead(candidate); foreheadSettings = candidate; save('wc-forehead-settings', candidate); setupError = null; game = createForehead(candidate); foreheadScreen(); }
+  catch (error) { setupError = error.message; document.querySelector('#forehead-error').textContent = t(setupError); }
+ };
+}
+function foreheadScores() {
+ return `<div class="card forehead-scores">${game.scores.map((score, i) => `<p><strong>${t('player', {player: i + 1})}</strong> · ${t('foreheadPoints', {score})}</p>`).join('')}</div>`;
+}
+function foreheadScreen() {
+ clearInterval(interval); syncForehead(game); screen = 'foreheadScreen';
+ const turn = foreheadTurn(game), active = ['countdown', 'playing'].includes(game.phase);
+ document.body.classList.toggle('forehead-playing', active && !foreheadCovered);
+ let body;
+ if (active) {
+  body = `${top(t('foreheadPlayer', {player: turn.player}), t(foreheadCovered ? 'foreheadCovered' : game.phase === 'countdown' ? 'foreheadOrient' : 'foreheadGuess'), t('foreheadRule_' + game.settings.clues))}<div class="charades-stats"><span id="forehead-timer" role="timer" aria-label="${t('foreheadTime')}"></span><span>${t('foreheadPoints', {score: game.scores[turn.player - 1]})}</span></div>${foreheadCovered ? `<div class="card"><p>${t('foreheadCoveredHelp')}</p></div><button id="forehead-uncover" class="primary">${t('foreheadUncover')}</button>` : game.phase === 'countdown' ? `<div class="card center"><p>${t('foreheadOrientHelp')}</p><p>${t('foreheadControls')}</p></div>` : `<div class="card secret charades-word forehead-word center">${word(game.deck[0])}</div><div class="grid charades-controls"><button id="forehead-pass" class="secondary">${t('foreheadPass')}</button><button id="forehead-correct" class="primary">${t('foreheadCorrect')}</button></div><button id="forehead-hide" class="quiet">${t('foreheadHide')}</button>`}`;
+ } else if (game.phase === 'ready') {
+  body = `${top(t('foreheadRound', {round: turn.round, total: game.settings.rounds}), t('foreheadPlayer', {player: turn.player}), t('foreheadHandoff'))}<div class="card"><h2>${t('foreheadMode_' + game.settings.clues)}</h2><p>${t('foreheadRule_' + game.settings.clues)}</p><p>${t('foreheadRules')}</p><p>${t('foreheadControls')}</p></div><button id="forehead-start-turn" class="primary">${t('foreheadBegin', {seconds: game.settings.seconds})}</button><details><summary>${t('foreheadScores')}</summary>${foreheadScores()}</details>`;
+ } else if (game.phase === 'turnEnd') {
+  const correct = game.answers.filter(a => a.action === 'correct').length, passed = game.answers.filter(a => a.action === 'pass').length;
+  body = `${top(t('foreheadPlayer', {player: turn.player}), t('foreheadTimeUp'), t('foreheadTurnScore', {correct, passed}))}<div class="card"><h2>${t('foreheadReview')}</h2>${game.answers.map(a => `<div class="result-word">${word(a.card)}<p>${t('foreheadAction_' + a.action)}</p></div>`).join('')}</div><button id="forehead-next" class="primary">${t(game.turn + 1 === game.settings.players * game.settings.rounds ? 'foreheadFinal' : 'foreheadNext')}</button><details><summary>${t('foreheadScores')}</summary>${foreheadScores()}</details>`;
+ } else {
+  const best = Math.max(...game.scores), winners = game.scores.flatMap((score, i) => score === best ? [t('player', {player: i + 1})] : []);
+  body = `${top(t('foreheadOption'), t(winners.length === 1 ? 'foreheadWinner' : 'foreheadTie', {players: winners.join(' · ')}), t('foreheadFinished'))}${foreheadScores()}<button id="forehead-again" class="primary">${t('again')}</button><button id="forehead-back" class="secondary">${t('changeSettings')}</button>`;
+ }
+ show(body + (game.phase !== 'finished' ? `<button id="end" class="quiet">${t('end')}</button>` : ''));
+ const endButton = document.querySelector('#end'); if (endButton) endButton.onclick = end;
+ if (active) {
+  if (foreheadCovered) document.querySelector('#forehead-uncover').onclick = () => { foreheadCovered = false; foreheadScreen(); };
+  else if (game.phase === 'playing') {
+   for (const action of ['correct', 'pass']) document.querySelector('#forehead-' + action).onclick = () => { markForehead(game, action); foreheadScreen(); };
+   document.querySelector('#forehead-hide').onclick = () => { foreheadCovered = true; foreheadScreen(); };
+  }
+  const tick = () => {
+   if (syncForehead(game)) {
+    if (game.phase === 'turnEnd') document.querySelectorAll('dialog').forEach(d => d.close());
+    foreheadScreen();
+   } else {
+    const countdown = game.phase === 'countdown';
+    document.querySelector('#forehead-timer').textContent = countdown ? t('foreheadReadyCount', {seconds: remainingSeconds(game.readyAt)}) : `${remainingSeconds(game.deadline)}s`;
+   }
+  };
+  interval = setInterval(tick, 100); tick();
+ } else if (game.phase === 'ready') document.querySelector('#forehead-start-turn').onclick = () => { foreheadCovered = false; startForeheadTurn(game); foreheadScreen(); };
+ else if (game.phase === 'turnEnd') document.querySelector('#forehead-next').onclick = () => { advanceForehead(game); foreheadScreen(); };
+ else {
+  document.querySelector('#forehead-again').onclick = () => { game = createForehead(game.settings); foreheadCovered = false; foreheadScreen(); };
+  document.querySelector('#forehead-back').onclick = setup;
+ }
+}
+function hideForeheadCard() {
+ if (screen === 'foreheadScreen' && ['countdown', 'playing'].includes(game.phase)) {
+  foreheadCovered = true; document.querySelectorAll('dialog').forEach(d => d.close()); foreheadScreen();
+ }
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty', 'clueMode', 'clueTurns'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -640,13 +712,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen, foreheadSetup, foreheadScreen })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden) hideDetourCard(); if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
-window.addEventListener('pagehide', () => { hideDetourCard(); if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideForeheadCard(); if (document.hidden) hideDetourCard(); if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { hideForeheadCard(); hideDetourCard(); if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();

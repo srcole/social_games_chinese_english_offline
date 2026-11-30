@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, and Word Detour / 绕词猜猜. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, Word Detour / 绕词猜猜, and Forehead Clues / 额头猜词. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `forehead.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -80,3 +80,13 @@ Defaults: 6 players, 2 teams, easy cards, bilingual display, 60-second turns, 3 
 The clue-giver and one opponent monitor view the card privately; the clue-giver’s teammates guess aloud. Describe the target without saying it, any part or form of it, or any displayed forbidden concept (including translations). No spelling, initials, sound-alike clues, gestures, or pointing. Use the selected language, or either language in bilingual mode. The monitor judges clues; no speech recording or automatic speech checking is used. Guessers may say any words.
 
 Correct guesses earn +1; forbidden clues cost −1; passes score 0 or −1 according to settings. The timer uses elapsed wall time and continues when a card is hidden or the app is backgrounded. Leaving the page conceals the live card until explicitly shown again. At timeout, late scoring is rejected and the unfinished card is discarded for 0 points. Scores may be negative. Cards do not repeat until the selected deck is exhausted; it then reshuffles without immediately repeating the previous card. A turn summary shows attempted cards and points. Every team receives the same number of turns; highest score wins and ties remain ties. Replay preserves settings and resets scores. The game works offline after caching.
+
+## Forehead Clues / 额头猜词
+
+An original screen-out guessing game using this site’s bilingual vocabulary and interface, without commercial decks, artwork, or branding. Hold the phone at your forehead or facing friends so only the clue-givers see the word. Unlike the quick Charades mode, this game supports numbered players, difficulty selection, configurable clue styles, equal timed turns, and an individual scoreboard.
+
+Defaults: 4 players, easy words, bilingual display, spoken descriptions, 60 seconds per turn, and 1 turn per player. Customize 2–30 players, easy/medium/hard vocabulary (1,034/990/990 prompts), English/Chinese/both, spoken descriptions/silent acting/either, 30–180 seconds, and 1–10 turns per player. Chinese includes pinyin. Settings are saved independently. Words do not repeat until the selected difficulty pool is exhausted, when it reshuffles without immediately repeating the last word.
+
+The handoff screen reveals no word. Start a three-second orientation countdown, face the screen toward friends, then guess as they give clues. The guesser never looks at the live screen. In spoken mode, no saying/translating/spelling the answer, parts of it, sound-alike hints, or gestures. Silent mode allows gestures but no speech, sounds, letters, or pointing at the answer. Combined mode allows either kind of clue with the same answer restrictions. A friend taps Correct (+1) or Pass (0); no motion controls or device permissions are needed.
+
+All players guess in numbered order, repeated for the chosen rounds. The timer starts after the orientation countdown and uses elapsed wall time, including time in the background. Leaving the app or hiding the word conceals it until a friend explicitly reveals it; this does not pause the timer. Late taps cannot score. Unfinished words are discarded for 0 points. Review attempted words at the end of each turn; the final scoreboard declares the highest scorer or tied winners. Replay keeps settings and resets scores. Live cards use large text with a compact landscape layout. English and Chinese interfaces and offline caching are supported.
