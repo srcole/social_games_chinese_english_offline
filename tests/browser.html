@@ -123,6 +123,17 @@ try {
  frame.contentWindow.Date.now = realNow;
  click('[data-game="three"]');
  assert(get('#three-size').type === 'number' && get('#three-size').value === '30', 'deck size is numeric and defaults to 30');
+ assert(get('#three-easy').value === '8' && get('#three-medium').value === '15' && get('#three-hard').value === '7', 'default difficulty mix is 8/15/7');
+ const changeMode = mode => { set('#three-mode', mode); get('#three-mode').dispatchEvent(new frame.contentWindow.Event('change')); };
+ changeMode('hard');
+ assert(get('#three-hard').value === '30' && get('#three-easy').value === '0', 'single difficulty assigns the entire deck');
+ changeMode('mixed'); changeMode('custom');
+ set('#three-easy', '2'); set('#three-medium', '5'); set('#three-hard', '3');
+ get('#three-hard').dispatchEvent(new frame.contentWindow.Event('input'));
+ assert(get('#three-size').value === '10' && get('#three-size').disabled, 'custom counts determine deck size');
+ switchLanguage();
+ assert(get('#three-mode').value === 'custom' && get('#three-medium').value === '5', 'custom mix survives interface language switch');
+ switchLanguage(); changeMode('mixed');
  set('#three-size', '0'); click('#three-start');
  assert(get('#three-size'), 'invalid deck size prevents starting');
  set('#three-size', '17');

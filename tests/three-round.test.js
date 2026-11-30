@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { charadesWords } from '../charades.js';
 import assert from 'node:assert/strict';
-import { createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from '../three-round.js';
+import { threeLevels, threePools, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from '../three-round.js';
 
 test('three-round settings create a unique bilingual shared deck', () => {
  assert.equal(createThreeRound().deck.length, 30);
@@ -59,4 +59,34 @@ test('all three rounds reuse the exact deck, tally scores, alternate teams, and 
  assert.deepEqual(game.scores, [[10, 0], [0, 10], [10, 0]]);
  assert.deepEqual(threeTotals(game), [20, 10]);
  assert.equal(startThreeTurn(game), false);
+});
+
+test('difficulty pools partition the library without duplicate prompts', () => {
+ const words = threeLevels.flatMap(level => threePools[level]);
+ assert.equal(words.length, charadesWords.length);
+ assert.equal(new Set(words.map(w => `${w.en}|${w.zh}`)).size, words.length);
+});
+test('balanced counts round to the requested size and fill available pools', () => {
+ assert.deepEqual(defaultThreeCounts(30), {easy: 8, medium: 15, hard: 7});
+ for (let size = 1; size <= charadesWords.length; size++) {
+  const counts = defaultThreeCounts(size);
+  assert.equal(Object.values(counts).reduce((a, b) => a + b), size);
+  for (const level of threeLevels) assert.ok(counts[level] >= 0 && counts[level] <= threePools[level].length);
+ }
+});
+test('single-level and custom decks honor exact counts and preserve replay settings', () => {
+ const mixes = [{easy: 2, medium: 5, hard: 3}, ...threeLevels.map(level => Object.fromEntries(threeLevels.map(l => [l, l === level ? threePools[l].length : 0])))];
+ for (const counts of mixes) {
+  const size = Object.values(counts).reduce((a, b) => a + b);
+  const game = createThreeRound('both', size, Math.random, counts);
+  for (const level of threeLevels) assert.equal(game.deck.filter(w => threePools[level].includes(w)).length, counts[level]);
+  assert.deepEqual(game.settings.counts, counts);
+  assert.notEqual(game.settings.counts, counts);
+  const replay = createThreeRound(game.settings.language, game.settings.size, Math.random, game.settings.counts);
+  assert.deepEqual(replay.settings, game.settings);
+ }
+ for (const counts of [null, {}, {easy: -1, medium: 2, hard: 0}, {easy: 0.5, medium: 0.5, hard: 0}, {easy: 0, medium: 0, hard: 0}, {easy: 2, medium: 0, hard: 0}]) {
+  assert.throws(() => createThreeRound('both', 1, Math.random, counts));
+ }
+ assert.throws(() => createThreeRound('both', threePools.hard.length + 1, Math.random, {easy: 0, medium: 0, hard: threePools.hard.length + 1}));
 });

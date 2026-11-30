@@ -1,6 +1,15 @@
 // Interface language is independent of the language used for secret words.
 export const messages = {
  en: {
+  threeDifficulty_mixed: "Balanced mix",
+  threeDifficulty_easy: "Easy",
+  threeDifficulty_medium: "Medium",
+  threeDifficulty_hard: "Hard",
+  threeDifficulty_custom: "Custom counts",
+  threeMixHint: "Balanced mix: about ¼ easy, ½ medium, ¼ hard. Choose one level for the whole deck, or set custom counts; their sum becomes the deck size. Very large balanced decks use other levels if a pool runs out.",
+  threeAvailable: "{count} available",
+  threeCountsError: "Choose at least one card in total, using whole counts within each level’s available limit.",
+
   winkOption: "Secret Wink · 秘密眨眼",
   winkTitle: "A wink. A secret message.",
   winkIntro: "One Messenger, one Detective, and everyone else a Contact. Keep your role secret—even the Detective!",
@@ -94,6 +103,15 @@ export const messages = {
   errorMinutes: 'Choose between 1 and 20 minutes.', errorSettings: 'Please check your settings.'
  },
  zh: {
+  threeDifficulty_mixed: "均衡搭配",
+  threeDifficulty_easy: "简单",
+  threeDifficulty_medium: "中等",
+  threeDifficulty_hard: "困难",
+  threeDifficulty_custom: "自定义数量",
+  threeMixHint: "均衡搭配：约¼简单、½中等、¼困难。可整副牌选择同一难度，或自定义各难度数量，总数即词卡数量。均衡牌堆较大时，某难度词库不足会从其他难度补足。",
+  threeAvailable: "可用{count}张",
+  threeCountsError: "请至少选择一张词卡，各难度数量须为不超过可用数量的非负整数。",
+
   winkOption: "秘密眨眼 · Secret Wink",
   winkTitle: "眨一下眼，传一个秘密。",
   winkIntro: "一名信使、一名侦探，其余都是接头人。所有人都要保密身份，包括侦探！",
