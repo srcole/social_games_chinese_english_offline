@@ -51,12 +51,15 @@ let selectedGame = read('wc-game', 'spy');
 if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle', 'blend'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle', 'blend'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="game-picker"><label for="game-select">${t('gameChoice')}</label><select id="game-select">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle', 'blend'].map(mode => `<option value="${mode}" ${selectedGame === mode ? 'selected' : ''}>${t(mode + 'Option')}</option>`).join('')}</select></div>`;
 }
 function bindPicker() {
- document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
-  const mode = button.dataset.game;
+ const picker = document.querySelector('#game-select');
+ picker.onchange = () => {
+  const mode = picker.value;
   if (mode === selectedGame) return;
+  // Keep the current game selected until a pending switch is confirmed.
+  picker.value = selectedGame;
   const switchGame = () => {
    if (screen === 'setup') captureSettings();
    selectedGame = mode;
@@ -67,7 +70,7 @@ function bindPicker() {
   if (game && !['results', 'charadesResults'].includes(screen) && game.phase !== 'finished') {
    confirmAction('endTitle', 'switchGameText', 'switchGame', switchGame);
   } else switchGame();
- });
+ };
 }
 function setup() {
  document.body.classList.remove('charades-playing', 'forehead-playing');

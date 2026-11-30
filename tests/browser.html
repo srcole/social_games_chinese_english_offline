@@ -10,8 +10,11 @@ try {
  const click = selector => get(selector).click();
  const set = (selector, value) => { get(selector).value = value; };
  const switchLanguage = () => click('#ui-language');
+ const selectGame = mode => { set('#game-select', mode); get('#game-select').dispatchEvent(new frame.contentWindow.Event('change')); };
+ assert(get('#game-select').tagName === 'SELECT' && get('#game-select').options.length === 10, 'game selection is a dropdown containing every game');
+ assert(get('label[for="game-select"]'), 'game dropdown has an accessible label');
  if (doc.documentElement.lang !== 'en') switchLanguage();
- click('[data-game="spy"]');
+ selectGame('spy');
  click('[data-key="spyMode"][data-value="blank"]');
  click('[data-key="language"][data-value="both"]');
  set('#players', '3'); set('#spies', '1'); set('#minutes', '2'); set('#difficulty', 'hard');
@@ -97,8 +100,9 @@ try {
  assert(doc.documentElement.scrollWidth <= 375, 'Chinese setup fits phone width');
  switchLanguage();
  assert(doc.documentElement.scrollWidth <= 375, 'English setup fits phone width');
- click('[data-game="charades"]');
+ selectGame('charades');
  assert(get('h1').textContent.includes('You guess'), 'Charades is selectable');
+ assert(get('#game-select').value === 'charades', 'dropdown reflects selected game');
  assert(get('#app').textContent.includes('1514 prompts'), 'expanded prompt count is visible');
  click('[data-key="language"][data-value="both"]');
  click('#charades-start');
@@ -112,7 +116,7 @@ try {
  click('#correct'); click('#pass');
  assert(get('.charades-stats').textContent.includes('1 correct'), 'correct and pass track score');
  const prompt = get('.word-en').textContent;
- click('[data-game="spy"]');
+ selectGame('spy');
  assert(get('dialog'), 'switching an active round asks before discarding it');
  click('#cancel');
  assert(get('.word-en').textContent === prompt, 'cancelled switch preserves the prompt');
@@ -124,18 +128,18 @@ try {
  assert(get('.card h2').textContent === '猜对 1 个', 'late guess does not increase score');
  click('#again');
  assert(get('#ready-count'), 'replay starts a fresh countdown');
- click('[data-game="spy"]'); click('#confirm');
+ selectGame('spy'); click('#confirm');
  assert(get('#settings'), 'confirmed switch opens Spy directly');
  assert(!get('#ready-count'), 'switch removes the Charades countdown');
- click('[data-game="charades"]');
+ selectGame('charades');
  frame.contentWindow.location.reload();
  await new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
  doc = frame.contentDocument;
  assert(get('#charades-start'), 'selected game persists across reload');
- click('[data-game="spy"]');
+ selectGame('spy');
  assert(get('#settings'), 'Spy remains available');
  frame.contentWindow.Date.now = realNow;
- click('[data-game="three"]');
+ selectGame('three');
  assert(get('#three-size').type === 'number' && get('#three-size').value === '30', 'deck size is numeric and defaults to 30');
  assert(get('#three-size').max === '3014', 'Three rounds allows the expanded library size');
  assert(get('#three-easy').max === '1034' && get('#three-medium').max === '990' && get('#three-hard').max === '990', 'difficulty controls include all 1500 new prompts');
@@ -174,9 +178,9 @@ try {
  }
  assert(get('#three-again'), 'three rounds reach final results');
  assert([...doc.querySelectorAll('.three-scores h2')].map(el => el.textContent).join(',') === '20,10', 'three-round results total both teams');
- click('[data-game="charades"]');
+ selectGame('charades');
  assert(get('#charades-start') && !get('dialog'), 'finished three-round game switches directly to Charades');
- click('[data-game="mafia"]');
+ selectGame('mafia');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  assert(get('#mafia-players').value === '8' && get('#mafia-count').value === '2', 'Mafia defaults to 8 players and 2 Mafia');
  const inputMafia = (selector, value, event = 'input') => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event(event)); };
@@ -213,8 +217,8 @@ try {
  set('#mafia-vote', String(mafiaNumber)); click('#mafia-vote-submit'); click('#confirm');
  assert(get('h1').textContent === 'The village wins!', 'voting out final Mafia declares village winner');
  click('#mafia-again'); assert(get('#mafia-reveal'), 'Mafia replay starts private role handoff');
- click('[data-game="charades"]'); click('#confirm');
- click('[data-game="sketch"]');
+ selectGame('charades'); click('#confirm');
+ selectGame('sketch');
  assert(get('#sketch-players') && get('#sketch-laps'), 'Secret Sketch appears in picker with settings');
  const sketchInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
  sketchInput('#sketch-players', '3'); sketchInput('#sketch-laps', '1');
@@ -264,9 +268,9 @@ try {
  assert(get('.word-en').textContent === sketchWord, 'answer is revealed only after final guess confirmation');
  click('#sketch-guess-wrong'); assert(get('h1').textContent === 'The informed artists win!', 'incorrect last guess awards artists the win');
  click('#sketch-again'); assert(get('#sketch-reveal'), 'Sketch replay deals new private roles');
- click('[data-game="charades"]'); click('#cancel'); assert(get('#sketch-reveal'), 'cancelled game switch keeps Sketch round');
- click('[data-game="charades"]'); click('#confirm');
- click('[data-game="spy"]');
+ selectGame('charades'); click('#cancel'); assert(get('#game-select').value === 'sketch', 'cancelled game switch restores current dropdown value'); assert(get('#sketch-reveal'), 'cancelled game switch keeps Sketch round');
+ selectGame('charades'); click('#confirm');
+ selectGame('spy');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  set('#players', '3'); set('#spies', '1'); set('#minutes', '1');
  set('#clueMode', 'description'); set('#clueTurns', '2');
@@ -283,7 +287,7 @@ try {
  assert(get('#spy-clue-next').disabled && get('#spy-clue-status').textContent.includes('时间到'), 'expired clue status survives language change');
  frame.contentWindow.Date.now = expiryNow;
  click('#end'); click('#confirm');
- click('[data-game="detour"]');
+ selectGame('detour');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  const detourInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
  detourInput('#detour-players', '4'); detourInput('#detour-teams', '4');
@@ -320,9 +324,9 @@ try {
  assert(get('h1').textContent === 'Team B wins!' && get('#detour-again'), 'Word Detour finishes after equal turns and declares the highest score');
  frame.contentWindow.Date.now = detourRealNow;
  click('#detour-again'); assert(get('#detour-start-turn') && !get('.secret'), 'Word Detour replay resets to safe handoff');
- click('[data-game="spy"]'); click('#cancel'); assert(get('#detour-start-turn'), 'Word Detour switch cancellation preserves game');
- click('[data-game="spy"]'); click('#confirm');
- click('[data-game="forehead"]');
+ selectGame('spy'); click('#cancel'); assert(get('#detour-start-turn'), 'Word Detour switch cancellation preserves game');
+ selectGame('spy'); click('#confirm');
+ selectGame('forehead');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  const foreheadInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
  foreheadInput('#forehead-players', '1'); click('#forehead-settings .primary');
@@ -362,9 +366,9 @@ try {
  assert(get('h1').textContent === 'Player 1 wins!' && get('#forehead-again'), 'Forehead Clues ends after equal turns and declares highest scorer');
  frame.contentWindow.Date.now = foreheadRealNow;
  click('#forehead-again'); assert(get('#forehead-start-turn') && !get('.secret'), 'Forehead Clues replay starts with hidden words');
- click('[data-game="spy"]'); click('#cancel'); assert(get('#forehead-start-turn'), 'cancelled switch preserves Forehead Clues');
- click('[data-game="spy"]'); click('#confirm');
- click('[data-game="circle"]');
+ selectGame('spy'); click('#cancel'); assert(get('#forehead-start-turn'), 'cancelled switch preserves Forehead Clues');
+ selectGame('spy'); click('#confirm');
+ selectGame('circle');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  const circleInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
  circleInput('#circle-players', '1'); click('#circle-settings .primary');
@@ -403,13 +407,13 @@ try {
  assert(get('h1').textContent === 'Player 3 wins!' && get('#circle-again'), 'last surviving player wins Category Circle');
  frame.contentWindow.Date.now = circleRealNow;
  click('#circle-again'); assert(get('#circle-begin'), 'Category Circle replay resets eliminations');
- click('[data-game="spy"]'); click('#cancel'); assert(get('#circle-begin'), 'cancelled switch preserves Category Circle');
- click('[data-game="spy"]'); click('#confirm');
- click('[data-game="circle"]'); circleInput('#circle-timed', 'false'); circleInput('#circle-letters', 'none');
+ selectGame('spy'); click('#cancel'); assert(get('#circle-begin'), 'cancelled switch preserves Category Circle');
+ selectGame('spy'); click('#confirm');
+ selectGame('circle'); circleInput('#circle-timed', 'false'); circleInput('#circle-letters', 'none');
  click('#circle-settings .primary'); click('#circle-begin');
  assert(!get('#circle-timer') && !get('.circle-letter'), 'untimed Category Circle can run with no letter restriction');
  click('#end'); click('#confirm');
- click('[data-game="blend"]');
+ selectGame('blend');
  if (doc.documentElement.lang !== 'en') switchLanguage();
  const blendInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
  blendInput('#blend-players', '2'); click('#blend-settings .primary');
@@ -461,8 +465,8 @@ try {
  assert(get('#blend-again') && !get('#blend-next-round'), 'Blend In finishes after selected round count');
  frame.contentWindow.Date.now = blendRealNow;
  click('#blend-again'); assert(get('#blend-reveal'), 'Blend In replay resets private handoffs');
- click('[data-game="spy"]'); click('#cancel'); assert(get('#blend-reveal'), 'cancelled switch preserves Blend In');
- click('[data-game="spy"]'); click('#confirm');
+ selectGame('spy'); click('#cancel'); assert(get('#blend-reveal'), 'cancelled switch preserves Blend In');
+ selectGame('spy'); click('#confirm');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>
