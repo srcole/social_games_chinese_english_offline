@@ -1,3 +1,4 @@
+import { sketchDefaults, validateSketch, createSketch, startSketch, sketchTurn, advanceSketch, voteSketch, revealSketchGuess, judgeSketchGuess } from './sketch.js';
 import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveMafiaNight, voteMafia } from './mafia.js';
 import { createWink, startWink, expireWink, actWink } from './wink.js';
 import { threeLevels, threePools, threeWordCount, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
@@ -43,10 +44,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink', 'mafia'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -66,6 +67,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing');
+ if (selectedGame === 'sketch') return sketchSetup();
  if (selectedGame === 'mafia') return mafiaSetup();
  if (selectedGame === 'wink') return winkSetup();
  if (selectedGame === 'charades') return charadesSetup();
@@ -460,6 +462,88 @@ function hideMafiaSecrets() {
  if (screen === 'mafiaNight') { document.querySelectorAll('dialog').forEach(d => d.close()); mafiaGate(); }
 }
 
+let sketchSettings = {...sketchDefaults, ...read('wc-sketch-settings', {})};
+try { validateSketch(sketchSettings); } catch { sketchSettings = {...sketchDefaults}; }
+let sketchRecent = read('wc-sketch-recent', []), sketchVote = '';
+if (!Array.isArray(sketchRecent)) sketchRecent = [];
+function sketchRules() { return `<ol>${['sketchRule1', 'sketchRule2', 'sketchRule3', 'sketchRule4'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function sketchSetup() {
+ clearInterval(interval); screen = 'sketchSetup'; game = null;
+ show(`${top(t('sketchOption'), t('sketchTitle'), t('sketchIntro'))}<form id="sketch-settings" novalidate><div class="card"><div class="grid"><div><label for="sketch-players">${t('players')} · 3–30</label><input id="sketch-players" type="number" min="3" max="30" step="1" value="${sketchSettings.players}" required inputmode="numeric"></div><div><label for="sketch-laps">${t('sketchLaps')}</label><input id="sketch-laps" type="number" min="1" max="5" step="1" value="${sketchSettings.laps}" required inputmode="numeric"></div></div><div class="field"><label for="sketch-difficulty">${t('difficulty')}</label><select id="sketch-difficulty">${['easy', 'medium', 'hard'].map(level => `<option value="${level}">${t('sketchLevel_' + level)}</option>`).join('')}</select><p class="hint">${t('sketchDeckHint')}</p></div><div class="field"><label for="sketch-language">${t('language')}</label><select id="sketch-language">${[['en', 'english'], ['zh', 'chinese'], ['both', 'both']].map(([value, key]) => `<option value="${value}">${t(key)}</option>`).join('')}</select><p class="hint">${t('chineseHint')}</p></div>${['categoryHint', 'lastGuess'].map(key => `<div class="field"><label for="sketch-${key}">${t('sketchSetting_' + key)}</label><select id="sketch-${key}"><option value="true">${t('sketchEnabled')}</option><option value="false">${t('sketchDisabled')}</option></select></div>`).join('')}</div><div class="card">${sketchRules()}</div><p id="sketch-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button><p class="hint center">${t('seating')}</p></form>`);
+ for (const key of ['difficulty', 'language', 'categoryHint', 'lastGuess']) document.querySelector('#sketch-' + key).value = String(sketchSettings[key]);
+ const capture = () => {
+  for (const key of ['players', 'laps']) sketchSettings[key] = document.querySelector('#sketch-' + key).value;
+  for (const key of ['difficulty', 'language']) sketchSettings[key] = document.querySelector('#sketch-' + key).value;
+  for (const key of ['categoryHint', 'lastGuess']) sketchSettings[key] = document.querySelector('#sketch-' + key).value === 'true';
+ };
+ document.querySelectorAll('#sketch-settings input, #sketch-settings select').forEach(el => { el.oninput = capture; el.onchange = capture; });
+ document.querySelector('#sketch-settings').onsubmit = event => {
+  event.preventDefault(); capture();
+  const submitted = {...sketchSettings, players: Number(sketchSettings.players), laps: Number(sketchSettings.laps)};
+  try { validateSketch(submitted); sketchSettings = submitted; setupError = null; save('wc-sketch-settings', sketchSettings); startSketchGame(); }
+  catch (error) { setupError = error.message; document.querySelector('#sketch-error').textContent = t(setupError); }
+ };
+}
+function startSketchGame() {
+ game = createSketch(sketchSettings, sketchRecent);
+ sketchRecent = [...sketchRecent, game.prompt.id].slice(-30); save('wc-sketch-recent', sketchRecent);
+ player = 0; sketchVote = ''; sketchHandoff();
+}
+function sketchCategory() {
+ return game.settings.categoryHint ? `<p class="sketch-category">${t('sketchCategoryLabel')}: ${t('sketchCategory_' + game.prompt.category)}</p>` : '';
+}
+function sketchHandoff() {
+ screen = 'sketchHandoff';
+ show(`<div class="center">${top(playerLabel(), t('passTo', {player: player + 1}), t('sketchPrivacy'))}<div class="card"><div class="seal" aria-hidden="true">✎</div><h2>${t('sketchHidden')}</h2></div><button id="sketch-reveal" class="primary">${t('sketchReveal')}</button><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#sketch-reveal').onclick = sketchSecret; document.querySelector('#end').onclick = end;
+}
+function sketchSecret() {
+ screen = 'sketchSecret'; const bluffer = game.players[player].bluffer;
+ show(`<div class="center">${top(playerLabel(), t('secretTitle'), t('sketchPrivacy'))}<div class="card secret">${bluffer ? `<h2>${t('sketchBluffer')}</h2><p>${t('sketchBlufferHelp')}</p>` : `${word(game.prompt)}<p>${t('sketchArtistHelp')}</p>`}${sketchCategory()}</div><button id="sketch-next" class="primary">${t(player === game.players.length - 1 ? 'sketchHideReady' : 'hideNext')}</button><p class="hint">${t('hideHint')}</p></div>`);
+ document.querySelector('#sketch-next').onclick = () => { player++; if (player < game.players.length) sketchHandoff(); else sketchPlay(); };
+}
+function sketchPlay() {
+ if (game.phase === 'finished') return sketchResults();
+ screen = 'sketchPlay';
+ let body;
+ if (game.phase === 'ready') {
+  body = `${top(t('sketchOption'), t('sketchReady'), t('sketchMaterials'))}${sketchCategory()}<div class="card">${sketchRules()}<p>${t('sketchRoundSettings', {laps: game.settings.laps, strokes: game.settings.players * game.settings.laps})}</p><p>${t(game.settings.lastGuess ? 'sketchGuessOn' : 'sketchGuessOff')}</p></div><button id="sketch-begin" class="primary">${t('sketchBegin')}</button>`;
+ } else if (game.phase === 'drawing') {
+  const turn = sketchTurn(game);
+  body = `${top(t('sketchLap', {lap: turn.lap, total: game.settings.laps}), t('sketchTurn', {player: turn.player}), t('sketchStrokeHelp'))}${sketchCategory()}<div class="card center"><div class="seal" aria-hidden="true">✎</div><h2>${t('sketchPaper')}</h2><p>${t('sketchProgress', {done: game.strokes, total: game.settings.players * game.settings.laps})}</p></div><button id="sketch-stroke" class="primary">${t('sketchStrokeDone')}</button>`;
+ } else if (game.phase === 'vote') {
+  body = `${top(t('sketchOption'), t('sketchVoteTitle'), t('sketchVoteHelp'))}${sketchCategory()}<div class="card"><label for="sketch-vote">${t('sketchVoteLabel')}</label><select id="sketch-vote"><option value="">${t('sketchChoose')}</option>${game.players.map(p => `<option value="${p.number}">${t('player', {player: p.number})}</option>`).join('')}<option value="tie">${t('sketchTie')}</option></select></div><p id="sketch-error" class="error" role="alert"></p><button id="sketch-vote-submit" class="primary">${t('sketchVoteSubmit')}</button>`;
+ } else if (game.phase === 'guess') {
+  body = `${top(t('sketchOption'), t('sketchCaught', {player: game.bluffer}), t('sketchGuessHelp'))}${sketchCategory()}<div class="card"><h2>${t('sketchAnswerHidden')}</h2><p>${t('sketchOneGuess')}</p></div><button id="sketch-guess-reveal" class="primary">${t('sketchGuessReveal')}</button>`;
+ } else if (game.phase === 'judge') {
+  body = `${top(t('sketchOption'), t('sketchJudgeTitle'), t('sketchJudgeHelp'))}<div class="card secret center">${word(game.prompt)}</div><button id="sketch-guess-correct" class="primary">${t('sketchGuessCorrect')}</button><button id="sketch-guess-wrong" class="secondary">${t('sketchGuessWrong')}</button>`;
+ }
+ show(body + `<button id="end" class="quiet">${t('end')}</button>`);
+ document.querySelector('#end').onclick = end;
+ if (game.phase === 'ready') document.querySelector('#sketch-begin').onclick = () => { startSketch(game); sketchPlay(); };
+ if (game.phase === 'drawing') document.querySelector('#sketch-stroke').onclick = () => { advanceSketch(game); sketchPlay(); };
+ if (game.phase === 'vote') {
+  const select = document.querySelector('#sketch-vote'); select.value = sketchVote;
+  select.onchange = () => { sketchVote = select.value; };
+  document.querySelector('#sketch-vote-submit').onclick = () => {
+   sketchVote = select.value;
+   if (!sketchVote) { document.querySelector('#sketch-error').textContent = t('sketchChoose'); return; }
+   const accused = sketchVote === 'tie' ? null : Number(sketchVote);
+   confirmAction('sketchVoteSubmit', 'sketchVoteConfirm', 'sketchVoteSubmit', () => { voteSketch(game, accused); sketchPlay(); });
+  };
+ }
+ if (game.phase === 'guess') document.querySelector('#sketch-guess-reveal').onclick = () => confirmAction('sketchGuessReveal', 'sketchGuessConfirm', 'sketchGuessReveal', () => { revealSketchGuess(game); sketchPlay(); });
+ if (game.phase === 'judge') {
+  document.querySelector('#sketch-guess-correct').onclick = () => { judgeSketchGuess(game, true); sketchPlay(); };
+  document.querySelector('#sketch-guess-wrong').onclick = () => { judgeSketchGuess(game, false); sketchPlay(); };
+ }
+}
+function sketchResults() {
+ screen = 'sketchResults';
+ show(`${top(t('sketchOption'), t(game.outcome === 'caught' ? 'sketchArtistsWin' : 'sketchBlufferWins'), t('sketchOutcome_' + game.outcome))}<div class="card"><h2>${t('sketchWasBluffer', {player: game.bluffer})}</h2><div class="result-word">${word(game.prompt)}</div></div><button id="sketch-again" class="primary">${t('again')}</button><button id="sketch-back" class="secondary">${t('changeSettings')}</button>`);
+ document.querySelector('#sketch-again').onclick = startSketchGame; document.querySelector('#sketch-back').onclick = setup;
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -467,13 +551,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
-window.addEventListener('pagehide', () => { hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();

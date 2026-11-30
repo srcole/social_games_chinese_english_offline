@@ -200,6 +200,58 @@ try {
  assert(get('h1').textContent === 'The village wins!', 'voting out final Mafia declares village winner');
  click('#mafia-again'); assert(get('#mafia-reveal'), 'Mafia replay starts private role handoff');
  click('[data-game="charades"]'); click('#confirm');
+ click('[data-game="sketch"]');
+ assert(get('#sketch-players') && get('#sketch-laps'), 'Secret Sketch appears in picker with settings');
+ const sketchInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
+ sketchInput('#sketch-players', '3'); sketchInput('#sketch-laps', '1');
+ sketchInput('#sketch-difficulty', 'medium'); sketchInput('#sketch-language', 'both');
+ sketchInput('#sketch-categoryHint', 'true'); sketchInput('#sketch-lastGuess', 'true');
+ switchLanguage();
+ assert(get('#sketch-players').value === '3' && get('#sketch-difficulty').value === 'medium', 'Sketch setup survives language change');
+ switchLanguage();
+ sketchInput('#sketch-players', '2'); click('#sketch-settings .primary');
+ assert(get('#sketch-error').textContent.length > 0, 'Sketch validates player count');
+ sketchInput('#sketch-players', '3'); click('#sketch-settings .primary');
+ assert(JSON.parse(frame.contentWindow.localStorage.getItem('wc-sketch-settings')).difficulty === 'medium', 'Sketch settings persist');
+ let blufferNumber, sketchWord, sketchCategory;
+ for (let n = 1; n <= 3; n++) {
+  assert(!get('.secret') && !get('.word-en'), 'Sketch handoff hides the prompt');
+  click('#sketch-reveal');
+  if (get('.secret h2')?.textContent === 'You are the Bluffer') {
+   blufferNumber = n; assert(!get('.word-en') && !get('.word-zh'), 'Bluffer is never shown the word');
+  } else {
+   const current = get('.word-en').textContent;
+   if (sketchWord) assert(current === sketchWord, 'informed artists receive identical prompts');
+   sketchWord = current; assert(get('.word-zh') && get('.pinyin'), 'Sketch supports bilingual words and pinyin');
+  }
+  const category = get('.sketch-category').textContent;
+  if (sketchCategory) assert(category === sketchCategory, 'all players receive the same category');
+  sketchCategory = category;
+  switchLanguage(); switchLanguage();
+  frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+  assert(get('#sketch-reveal') && !get('.secret'), 'leaving Sketch secret screen hides the prompt');
+  click('#sketch-reveal'); click('#sketch-next');
+ }
+ assert(blufferNumber && sketchWord, 'Sketch assigns one Bluffer and informed artists');
+ assert(!get('.word-en'), 'shared ready screen hides word');
+ click('#sketch-begin');
+ const firstSketchTurn = get('h1').textContent;
+ switchLanguage(); switchLanguage();
+ assert(get('h1').textContent === firstSketchTurn, 'language switching preserves drawing turn');
+ for (let i = 0; i < 3; i++) { assert(!get('.word-en'), 'drawing screen hides word'); click('#sketch-stroke'); }
+ assert(get('#sketch-vote') && !get('.word-en'), 'Sketch proceeds to secret-safe voting after all strokes');
+ click('#sketch-vote-submit'); assert(!get('dialog') && get('#sketch-error').textContent, 'Sketch requires an explicit vote choice');
+ set('#sketch-vote', String(blufferNumber)); click('#sketch-vote-submit'); click('#cancel');
+ assert(get('#sketch-vote'), 'cancelled vote preserves voting');
+ click('#sketch-vote-submit'); click('#confirm');
+ assert(get('#sketch-guess-reveal') && !get('.word-en') && !get('.word-zh'), 'caught Bluffer must guess before answer appears');
+ click('#sketch-guess-reveal'); click('#cancel'); assert(!get('.word-en'), 'cancelled answer reveal preserves secret');
+ click('#sketch-guess-reveal'); click('#confirm');
+ assert(get('.word-en').textContent === sketchWord, 'answer is revealed only after final guess confirmation');
+ click('#sketch-guess-wrong'); assert(get('h1').textContent === 'The informed artists win!', 'incorrect last guess awards artists the win');
+ click('#sketch-again'); assert(get('#sketch-reveal'), 'Sketch replay deals new private roles');
+ click('[data-game="charades"]'); click('#cancel'); assert(get('#sketch-reveal'), 'cancelled game switch keeps Sketch round');
+ click('[data-game="charades"]'); click('#confirm');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>

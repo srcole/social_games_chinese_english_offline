@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, and Mafia / 黑手党. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, and Secret Sketch / 秘密画手. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -40,7 +40,7 @@ Use the Spy / Charades switcher at the top of any game screen. Your selection is
 
 ## Three-round guessing / 三轮猜词
 
-Choose Three rounds in the game switcher. Split into teams A and B and enter a shared deck size (default 30, any whole number from 1 to the available prompt count) from the 3,014-prompt bilingual library (1,034 easy, 990 medium, 990 hard). Choose a balanced mix (the default: about ¼ easy, ½ medium, ¼ hard), one difficulty for the whole deck, or custom counts per level. The default 30-card deck has 8 easy, 15 medium, and 7 hard cards. Custom counts determine the total size; each level shows its available limit. Very large balanced decks fill from other levels when one pool runs out. Difficulty follows the existing vocabulary ratings; original mime-only prompts are easy, and cross-level duplicates use the easiest rating. Replay preserves the chosen counts. `three-round-vocabulary.js` adds 500 unique prompts per level, each with English, Simplified Chinese, and tone-marked pinyin. These additions are exclusive to Three rounds; Spy and Charades keep their existing libraries. Each team takes 60-second turns, rotating clue-givers within the team. Only the clue-giver sees the phone. Correct guesses score one point and remove the card for this round; passes return the card to the back. Unguessed cards remain available after time expires.
+Choose Three rounds in the game switcher. Split into teams A and B and enter a shared deck size (default 30, any whole number from 1 to the available prompt count) from the 3,014-prompt bilingual library (1,034 easy, 990 medium, 990 hard). Choose a balanced mix (the default: about ¼ easy, ½ medium, ¼ hard), one difficulty for the whole deck, or custom counts per level. The default 30-card deck has 8 easy, 15 medium, and 7 hard cards. Custom counts determine the total size; each level shows its available limit. Very large balanced decks fill from other levels when one pool runs out. Difficulty follows the existing vocabulary ratings; original mime-only prompts are easy, and cross-level duplicates use the easiest rating. Replay preserves the chosen counts. `three-round-vocabulary.js` adds 500 unique prompts per level, each with English, Simplified Chinese, and tone-marked pinyin. The expanded library powers Three rounds and supplies selected prompts to Secret Sketch; Spy and Charades keep their existing libraries. Each team takes 60-second turns, rotating clue-givers within the team. Only the clue-giver sees the phone. Correct guesses score one point and remove the card for this round; passes return the card to the back. Unguessed cards remain available after time expires.
 
 1. Describe freely without saying, translating, or spelling the answer.
 2. Give one clue word per card; repetition is allowed, extra words and gestures are not.
@@ -59,3 +59,13 @@ For 4–30 players plus one non-playing moderator (excluded from the player coun
 Pass the phone to reveal and hide each role privately, then give it to the moderator. Night controls show the living roles and are only for the moderator. Everyone closes their eyes; wake Mafia together to choose a non-Mafia target, then Doctor to protect any living player (self and consecutive protection allowed), then Detective to check one other living player. Each role goes back to sleep before the next wakes. The moderator privately signals the investigation result; the app allows one check per night. Actions resolve simultaneously, including actions by players targeted that night. Dead special roles no longer act. Hiding or leaving the moderator screen conceals roles and choices without losing progress; this privacy gate is not a password lock.
 
 Dawn publicly announces the eliminated player or that nobody was eliminated, without disclosing roles, protection, or investigation. Living players discuss and vote aloud. Record the final vote, or no elimination for an agreed skipped vote or a tied revote. The village (including Doctor and Detective) wins once all Mafia are eliminated; Mafia wins at parity or majority among living players. Eliminated players stay silent and roles are revealed only at game end. Replay keeps settings and reshuffles roles. Both interface languages and offline use are supported.
+
+## Secret Sketch / 秘密画手
+
+A moderator-free drawing and bluffing game played with one shared sheet of paper and pens, ideally a different colour per player. Defaults: 5 players (3–30), easy vocabulary, bilingual words, 2 drawing rounds (1–5), category hints on, and a final word guess on. All settings are adjustable and saved separately from the other games. `sketch-vocabulary.js` selects 60 drawing prompts per difficulty from the shared bilingual library: familiar objects/actions, more detailed subjects, and abstract concepts. Chinese words include pinyin. Up to 30 recent prompts are avoided when possible.
+
+Pass the phone privately: everyone receives the same word except exactly one Bluffer, who only learns their role. With hints enabled, all players see the same broad category. Hide the prompt before passing; leaving the tab or locking the phone hides revealed secrets. No moderator knows the answer in advance.
+
+The app chooses a starting seat and tracks one continuous pen stroke per player per round, in numbered seating order. The drawing stays on paper. No erasing, letters, numbers, or saying the word. After the configured rounds, discuss without naming the word and vote simultaneously for one other player. Record the most-voted player; a tie or an incorrect accusation wins for the Bluffer.
+
+If the Bluffer is identified, the informed artists win unless the final-guess option is enabled. In that case, the Bluffer speaks one guess before anyone reveals the answer. Confirm the guess is final to reveal the word, then the group judges it: an equivalent English or Chinese answer wins for the Bluffer; otherwise the artists win. Public drawing, voting, and guessing screens never show the secret word. Replay retains settings and deals new roles and a fresh prompt. Works offline once cached, with both interface languages.
