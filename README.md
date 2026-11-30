@@ -22,8 +22,9 @@ When updating deployed files, bump the cache name in `sw.js` so returning device
 - Spies either receive no word and know their role, or receive a related word without a role label.
 - Simplified Chinese always includes tone-marked pinyin.
 - Each player reveals privately, then hides the screen before handing off.
-- Default discussion is untimed: everyone describes their word, then votes. Repeat as desired. Players track eliminations aloud. Any spies remaining at the end win; otherwise the group wins.
-- Optional timed discussion lasts 1–20 minutes (initially 5), with pause/resume. Time expiry prompts voting and does not expose secrets.
+- Choose unrestricted descriptions (default), exactly one clue word, or questions to the next player. In question mode, Player 1 asks Player 2 about their word, and so on, with the last player asking Player 1. Each question is answered before moving on. No mode permits saying, spelling, or translating the secret word. A Chinese clue word may contain multiple characters.
+- Choose 1–20 clue turns per person (default 1). The phone tracks each turn around the circle; every person asks and answers once per trip in question mode. Complete all configured turns before discussion and voting. Clue settings are saved and survive language changes; replay resets progress. Players track voting and eliminations aloud. Any spies remaining at the end win; otherwise the group wins.
+- Optional timed discussion lasts 1–20 minutes (initially 5), with pause/resume. Finish the clue turns or reach the deadline, whichever comes first, then vote. Pausing also pauses turn advancement. Completion freezes the timer; time expiry blocks further clues and prompts voting without exposing secrets.
 - The results reveal needs confirmation. No automatic winner is claimed because voting happens offline.
 
 ## Development

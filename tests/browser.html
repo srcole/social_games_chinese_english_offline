@@ -15,9 +15,11 @@ try {
  click('[data-key="spyMode"][data-value="blank"]');
  click('[data-key="language"][data-value="both"]');
  set('#players', '3'); set('#spies', '1'); set('#minutes', '2'); set('#difficulty', 'hard');
+ set('#clueMode', 'questions'); set('#clueTurns', '2');
  click('[data-key="discussion"][data-value="timer"]');
  switchLanguage();
  assert(doc.documentElement.lang === 'zh-Hans', 'document language changes');
+ assert(get('#clueMode').value === 'questions' && get('#clueTurns').value === '2', 'clue settings survive interface switch');
  assert(doc.title === '词语圈 · 聚会游戏', 'page title changes');
  assert(get('#settings button[type="submit"]').textContent === '开始游戏', 'setup translates');
  assert(get('#players').value === '3' && get('#minutes').value === '2' && get('#difficulty').value === 'hard', 'draft settings survive switching');
@@ -44,12 +46,20 @@ try {
   assert(!get('.secret'), 'secret removed at handoff');
  }
  assert(spyCount === 1, 'switching does not change spy assignment');
+ assert(get('#spy-clue-turn').textContent.includes('Player 1, ask Player 2'), 'question mode starts with player 1 asking player 2');
+ click('#spy-clue-next'); click('#spy-clue-next');
+ assert(get('#spy-clue-turn').textContent.includes('Player 3, ask Player 1'), 'last player asks first player');
+
  click('#pause');
  const time = get('#timer').textContent;
+ assert(get('#spy-clue-next').disabled, 'paused timer disables clue advancement');
  switchLanguage();
  assert(get('#timer').textContent === time && get('#pause').textContent === '继续计时', 'paused timer survives switching');
  click('#pause'); switchLanguage();
  assert(get('#pause').textContent === 'Pause timer' && get('#timer').textContent === time, 'running timer does not reset');
+ for (let n = 0; n < 4; n++) click('#spy-clue-next');
+ assert(!get('#spy-clue-next') && get('#pause').disabled, 'configured clue count ends timed clues early');
+ assert(get('#spy-clue-turn').textContent === 'All clue turns are complete.', 'completion prompts voting');
  switchLanguage(); click('#results');
  assert(get('dialog h2').textContent === '确定要揭晓吗？', 'reveal dialog translates');
  click('#cancel');
@@ -63,6 +73,7 @@ try {
  click('[data-key="spyMode"][data-value="related"]');
  click('[data-key="language"][data-value="zh"]');
  click('[data-key="discussion"][data-value="rounds"]');
+ set('#clueMode', 'word'); set('#clueTurns', '1');
  click('#settings button[type="submit"]');
  for (let player = 1; player <= 3; player++) {
   click('#reveal');
@@ -71,7 +82,9 @@ try {
   assert(!get('.word-en') && get('.word-zh').textContent === word, 'interface switch preserves Chinese-only word choice');
   switchLanguage(); click('#next');
  }
- assert(!get('#timer') && get('#app').textContent.includes('轮数由大家决定'), 'untimed instructions translate');
+ assert(!get('#timer') && get('#app').textContent.includes('每次只能给一个线索词'), 'untimed single-word instructions translate');
+ for (let n = 0; n < 3; n++) click('#spy-clue-next');
+ assert(!get('#spy-clue-next'), 'untimed clue count completes after one turn per player');
  click('#end');
  assert(get('dialog h2').textContent === '确定结束本局？', 'end dialog translates');
  click('#confirm');
@@ -80,6 +93,7 @@ try {
  await new Promise(resolve => frame.addEventListener('load', resolve, {once:true}));
  doc = frame.contentDocument;
  assert(doc.documentElement.lang === 'zh-Hans', 'interface preference persists after reload');
+ assert(get('#clueMode').value === 'word' && get('#clueTurns').value === '1', 'Spy clue settings persist after reload');
  assert(doc.documentElement.scrollWidth <= 375, 'Chinese setup fits phone width');
  switchLanguage();
  assert(doc.documentElement.scrollWidth <= 375, 'English setup fits phone width');
@@ -252,6 +266,23 @@ try {
  click('#sketch-again'); assert(get('#sketch-reveal'), 'Sketch replay deals new private roles');
  click('[data-game="charades"]'); click('#cancel'); assert(get('#sketch-reveal'), 'cancelled game switch keeps Sketch round');
  click('[data-game="charades"]'); click('#confirm');
+ click('[data-game="spy"]');
+ if (doc.documentElement.lang !== 'en') switchLanguage();
+ set('#players', '3'); set('#spies', '1'); set('#minutes', '1');
+ set('#clueMode', 'description'); set('#clueTurns', '2');
+ click('[data-key="discussion"][data-value="timer"]');
+ click('#settings button[type="submit"]');
+ for (let n = 0; n < 3; n++) { click('#reveal'); click('#next'); }
+ const expiryNow = frame.contentWindow.Date.now;
+ const expiredAt = expiryNow() + 61000;
+ frame.contentWindow.Date.now = () => expiredAt;
+ click('#spy-clue-next');
+ assert(get('#spy-clue-next').disabled && get('#timer').textContent === '0:00', 'expired timer blocks late clue advancement');
+ assert(get('#spy-clue-turn').textContent.includes('Player 1'), 'late clue action does not change the current player');
+ switchLanguage();
+ assert(get('#spy-clue-next').disabled && get('#spy-clue-status').textContent.includes('时间到'), 'expired clue status survives language change');
+ frame.contentWindow.Date.now = expiryNow;
+ click('#end'); click('#confirm');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>

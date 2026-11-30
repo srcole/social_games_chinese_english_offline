@@ -3,7 +3,7 @@ import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveM
 import { createWink, startWink, expireWink, actWink } from './wink.js';
 import { threeLevels, threePools, threeWordCount, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
 import { charadesWords, createCharades, markCharades } from './charades.js';
-import { defaults, validate, createGame, remainingSeconds } from './game.js';
+import { defaults, validate, createGame, remainingSeconds, beginSpyClues, spyClueTurn, advanceSpyClue } from './game.js';
 import { translate } from './i18n.js';
 
 const app = document.querySelector('#app');
@@ -80,17 +80,21 @@ function setup() {
  <div class="field"><span class="field-label">${t('language')}</span>${choice('language', [['en', 'english'], ['zh', 'chinese'], ['both', 'both']])}<p class="hint">${t('chineseHint')}</p></div>
  <div class="field"><label for="difficulty">${t('difficulty')}</label><select id="difficulty" name="difficulty"><option value="easy">${t('easy')}</option><option value="medium">${t('medium')}</option><option value="hard">${t('hard')}</option></select></div>
  <div class="field"><span class="field-label">${t('spyMode')}</span>${choice('spyMode', [['blank', 'blank'], ['related', 'related']])}<p id="spy-hint" class="hint"></p></div></div>
+ <div class="card"><h2 class="section-title">${t('spyClueSettings')}</h2><label for="clueMode">${t('spyClueMode')}</label><select id="clueMode">${['description', 'word', 'questions'].map(mode => `<option value="${mode}">${t('spyClueMode_' + mode)}</option>`).join('')}</select><p id="clue-hint" class="hint"></p><div class="field"><label for="clueTurns">${t('spyClueTurns')}</label><input id="clueTurns" type="number" min="1" max="20" step="1" value="${settings.clueTurns}" required inputmode="numeric"><p class="hint">${t('spyClueCountHint')}</p></div></div>
  <div class="card"><h2 class="section-title">${t('discussionTitle')}</h2>${choice('discussion', [['rounds', 'rounds'], ['timer', 'timer']])}<div id="minutes-field" class="field"><label for="minutes">${t('minutes')}</label><input id="minutes" name="minutes" type="number" min="1" max="20" value="${settings.minutes}" required inputmode="numeric"></div><p id="discussion-hint" class="hint"></p></div>
  <p id="error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary" type="submit">${t('start')}</button><p class="hint center">${t('seating')}</p></form>`);
  bindPicker();
  document.querySelector('#difficulty').value = settings.difficulty;
+ document.querySelector('#clueMode').value = settings.clueMode;
  const hints = () => {
+  document.querySelector('#clue-hint').textContent = t('spyClueRule_' + settings.clueMode);
   document.querySelector('#spy-hint').textContent = t(settings.spyMode === 'blank' ? 'blankHint' : 'relatedHint');
   document.querySelector('#minutes-field').hidden = settings.discussion !== 'timer';
   document.querySelector('#minutes').disabled = settings.discussion !== 'timer';
   document.querySelector('#discussion-hint').textContent = t(settings.discussion === 'rounds' ? 'roundsHint' : 'timerHint');
  };
  hints();
+ document.querySelector('#clueMode').onchange = event => { settings.clueMode = event.target.value; hints(); };
  document.querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
   settings[button.dataset.key] = button.dataset.value;
   document.querySelectorAll(`[data-key="${button.dataset.key}"]`).forEach(other => other.setAttribute('aria-pressed', other === button));
@@ -114,8 +118,9 @@ function setup() {
  };
 }
 function captureSettings() {
- for (const key of ['players', 'spies', 'minutes']) settings[key] = Number(document.querySelector(`#${key}`).value);
+ for (const key of ['players', 'spies', 'minutes', 'clueTurns']) settings[key] = Number(document.querySelector(`#${key}`).value);
  settings.difficulty = document.querySelector('#difficulty').value;
+ settings.clueMode = document.querySelector('#clueMode').value;
 }
 function start() {
  clearInterval(interval);
@@ -149,33 +154,48 @@ function reveal() {
 }
 function discussion() {
  screen = 'discussion';
- const timed = settings.discussion === 'timer';
- if (timed && deadline === null) deadline = Date.now() + settings.minutes * 60000;
- show(`${top(t('discussionLabel'), t('discussionHeading'), t('discussionText'))}${timed ? `<div class="card center"><span class="eyebrow">${t('countdown')}</span><div id="timer" class="timer" role="timer" aria-label="${t('countdown')}"></div><p id="timer-status" role="status"></p><button id="pause" class="secondary">${t('pause')}</button></div>` : ''}<div class="card"><h2>${t(timed ? 'discussVote' : 'circle')}</h2><ol><li>${t('describeRule')}</li><li>${t(timed ? 'timedVoteRule' : 'roundsVoteRule')}</li><li>${t(timed ? 'extraVotes' : 'repeatRounds')}</li></ol><p>${t('winRule')}</p><p class="hint">${t('trackingHint')}</p></div><button id="results" class="primary">${t('results')}</button><button id="end" class="quiet">${t('end')}</button>`);
+ beginSpyClues(game);
+ const timed = game.settings.discussion === 'timer';
+ if (timed && deadline === null) deadline = Date.now() + game.settings.minutes * 60000;
+ const turn = spyClueTurn(game);
+ if (timed && !turn && paused === null) paused = remainingSeconds(deadline);
+ show(`${top(t('discussionLabel'), t('discussionHeading'), t('discussionText'))}${timed ? `<div class="card center"><span class="eyebrow">${t('countdown')}</span><div id="timer" class="timer" role="timer" aria-label="${t('countdown')}"></div><p id="timer-status" role="status"></p><button id="pause" class="secondary">${t('pause')}</button></div>` : ''}<div class="card"><span class="eyebrow">${t('spyClueMode_' + game.settings.clueMode)}</span><h2 id="spy-clue-turn">${turn ? t(game.settings.clueMode === 'questions' ? 'spyAskTurn' : 'spyDescribeTurn', {player: turn.player, next: turn.nextPlayer}) : t('spyCluesDone')}</h2><p>${t('spyClueRule_' + game.settings.clueMode)}</p><p>${t('spyClueProgress', {done: game.cluesDone, total: game.settings.players * game.settings.clueTurns})}</p>${turn ? `<p>${t('spyClueRound', {round: turn.round, total: game.settings.clueTurns})}</p><button id="spy-clue-next" class="primary">${t(game.settings.clueMode === 'questions' ? 'spyAnswerDone' : 'spyClueDone')}</button>` : ''}<p id="spy-clue-status" role="status">${!turn ? t('spyClueVoteNow') : ''}</p></div><div class="card"><h2>${t('discussVote')}</h2><ol><li>${t(timed ? 'spyTimedCluesRule' : 'spyUntimedCluesRule')}</li><li>${t('roundsVoteRule')}</li><li>${t('extraVotes')}</li></ol><p>${t('winRule')}</p><p class="hint">${t('trackingHint')}</p></div><button id="results" class="primary">${t('results')}</button><button id="end" class="quiet">${t('end')}</button>`);
  document.querySelector('#results').onclick = () => confirmAction('revealTitle', 'revealText', 'results', results);
  document.querySelector('#end').onclick = end;
+ const next = document.querySelector('#spy-clue-next');
+ if (next) next.onclick = () => {
+  if (timed && (paused !== null || remainingSeconds(deadline) === 0)) { tick(); return; }
+  if (advanceSpyClue(game)) discussion();
+ };
  if (timed) {
   document.querySelector('#pause').onclick = () => {
+   if (!spyClueTurn(game) || (paused ?? remainingSeconds(deadline)) === 0) return;
    if (paused === null) paused = remainingSeconds(deadline);
    else { deadline = Date.now() + paused * 1000; paused = null; }
    tick();
   };
-  tick();
   clearInterval(interval);
-  interval = setInterval(tick, 250);
+  tick();
+  if (turn) interval = setInterval(tick, 250);
  }
 }
 function tick() {
  const el = document.querySelector('#timer');
  if (!el) return;
  const seconds = paused ?? remainingSeconds(deadline);
+ const complete = !spyClueTurn(game);
  el.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
  const status = document.querySelector('#timer-status');
- const message = t(seconds === 0 ? 'timeUp' : paused !== null ? 'timerPaused' : 'timerRunning');
+ const message = t(complete ? 'spyClueVoteNow' : seconds === 0 ? 'timeUp' : paused !== null ? 'timerPaused' : 'spyClueTimerRunning');
  if (status.textContent !== message) status.textContent = message;
  const button = document.querySelector('#pause');
- button.textContent = t(paused !== null ? 'resume' : 'pause');
- button.disabled = seconds === 0;
+ button.textContent = t(paused !== null && !complete ? 'resume' : 'pause');
+ button.disabled = seconds === 0 || complete;
+ const next = document.querySelector('#spy-clue-next');
+ if (next) next.disabled = seconds === 0 || paused !== null;
+ const clueStatus = document.querySelector('#spy-clue-status');
+ if (clueStatus) clueStatus.textContent = complete ? t('spyClueVoteNow') : seconds === 0 ? t('timeUp') : paused !== null ? t('timerPaused') : '';
+ if (seconds === 0) clearInterval(interval);
 }
 function confirmAction(title, text, label, action) {
  const dialog = document.createElement('dialog');
@@ -192,6 +212,7 @@ function confirmAction(title, text, label, action) {
 function end() { confirmAction('endTitle', 'endText', 'end', () => { setupError = null; setup(); }); }
 function results() {
  screen = 'results';
+ game.phase = 'finished';
  clearInterval(interval);
  const spies = game.players.filter(p => p.spy).map(p => t('player', { player: p.number })).join(uiLanguage === 'zh' ? '、' : ', ');
  show(`${top(t('resultsLabel'), t('resultsTitle'), t('resultsText'))}<div class="card"><span class="eyebrow">${t(settings.spies === 1 ? 'oneSpy' : 'manySpies')}</span><h2>${spies}</h2><div class="result-word"><p>${t('regularWord')}</p>${word(game.words[0])}</div><div class="result-word"><p>${t(settings.spyMode === 'blank' ? 'noSpyWord' : 'spyWord')}</p>${settings.spyMode === 'related' ? word(game.words[1]) : ''}</div></div><p class="center">${t('outcome')}</p><button class="primary" id="again">${t('again')}</button><button class="secondary" id="settings-button">${t('changeSettings')}</button>`);
@@ -546,7 +567,7 @@ function sketchResults() {
 
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
- const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
+ const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty', 'clueMode', 'clueTurns'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
  if (draft) captureSettings();
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);

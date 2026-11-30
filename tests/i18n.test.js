@@ -17,7 +17,7 @@ test('player and progress labels interpolate in both languages', () => {
  assert.equal(translate('zh', 'progress', {ready: 4, total: 5}), '5位玩家中已有4位查看完毕');
 });
 test('all settings validation errors can be displayed in either language', () => {
- for (const [update, code] of [[{players: 2}, 'errorPlayers'], [{spies: 5}, 'errorSpies'], [{minutes: 21}, 'errorMinutes'], [{language: 'invalid'}, 'errorSettings']]) {
+ for (const [update, code] of [[{players: 2}, 'errorPlayers'], [{spies: 5}, 'errorSpies'], [{minutes: 21}, 'errorMinutes'], [{language: 'invalid'}, 'errorSettings'], [{clueTurns: 0}, 'errorClueTurns']]) {
   assert.throws(() => validate({...defaults, ...update}), error => {
    assert.equal(error.code, code);
    assert.equal(translate('en', error.code), error.message);
