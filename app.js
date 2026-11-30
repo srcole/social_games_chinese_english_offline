@@ -1,3 +1,4 @@
+import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveMafiaNight, voteMafia } from './mafia.js';
 import { createWink, startWink, expireWink, actWink } from './wink.js';
 import { threeLevels, threePools, defaultThreeCounts, createThreeRound, startThreeTurn, expireThreeTurn, markThreeCard, advanceThreeTurn, threeTotals } from './three-round.js';
 import { charadesWords, createCharades, markCharades } from './charades.js';
@@ -42,10 +43,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -65,6 +66,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing');
+ if (selectedGame === 'mafia') return mafiaSetup();
  if (selectedGame === 'wink') return winkSetup();
  if (selectedGame === 'charades') return charadesSetup();
  if (selectedGame === 'three') return threeSetup();
@@ -375,6 +377,89 @@ function winkResults() {
  document.querySelector('#wink-again').onclick = () => { game = createWink(game.settings.players, game.settings.minutes); player = 0; winkHandoff(); }; document.querySelector('#wink-back').onclick = setup;
 }
 
+let mafiaSettings = mafiaDefaults(), mafiaAuto = true, mafiaDraft = {attack: '', protect: '', inspect: ''};
+function mafiaRules() { return `<ol>${['mafiaRule1', 'mafiaRule2', 'mafiaRule3', 'mafiaRule4'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function mafiaSetup() {
+ clearInterval(interval); screen = 'mafiaSetup'; game = null;
+ show(`${top(t('mafiaOption'), t('mafiaTitle'), t('mafiaIntro'))}<form id="mafia-settings" novalidate><div class="card"><div class="grid"><div><label for="mafia-players">${t('mafiaPlayers')}</label><input id="mafia-players" type="number" min="4" max="30" value="${mafiaSettings.players}" required></div><div><label for="mafia-count">${t('mafiaCount')}</label><input id="mafia-count" type="number" min="1" max="${Math.floor((mafiaSettings.players - 1) / 2)}" value="${mafiaSettings.mafia}" required></div></div>${['doctor', 'detective'].map(role => `<div class="field"><label for="mafia-${role}">${t('mafiaRole_' + role)}</label><select id="mafia-${role}"><option value="false">${t('mafiaOff')}</option><option value="true">${t('mafiaOn')}</option></select></div>`).join('')}<p id="mafia-summary" role="status"></p><p class="hint">${t('mafiaDefaultsHint')}</p><button id="mafia-auto" type="button" class="secondary">${t('mafiaAuto')}</button><p id="mafia-mode" class="hint"></p></div><div class="card">${mafiaRules()}</div><p id="mafia-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button><p class="hint">${t('seating')}</p></form>`);
+ const sync = () => {
+  document.querySelector('#mafia-count').value = mafiaSettings.mafia;
+  document.querySelector('#mafia-count').max = Math.floor((mafiaSettings.players - 1) / 2);
+  for (const role of ['doctor', 'detective']) document.querySelector('#mafia-' + role).value = String(mafiaSettings[role]);
+  const villagers = mafiaSettings.players - mafiaSettings.mafia - Number(mafiaSettings.doctor) - Number(mafiaSettings.detective);
+  document.querySelector('#mafia-summary').textContent = t('mafiaSummary', {mafia: mafiaSettings.mafia, villagers});
+  document.querySelector('#mafia-mode').textContent = t(mafiaAuto ? 'mafiaAutoActive' : 'mafiaCustomActive');
+ };
+ sync();
+ document.querySelector('#mafia-players').oninput = e => { mafiaSettings.players = Number(e.target.value); if (mafiaAuto) mafiaSettings = mafiaDefaults(mafiaSettings.players); sync(); };
+ document.querySelector('#mafia-count').oninput = e => { mafiaSettings.mafia = Number(e.target.value); mafiaAuto = false; sync(); };
+ for (const role of ['doctor', 'detective']) document.querySelector('#mafia-' + role).onchange = e => { mafiaSettings[role] = e.target.value === 'true'; mafiaAuto = false; sync(); };
+ document.querySelector('#mafia-auto').onclick = () => { mafiaAuto = true; mafiaSettings = mafiaDefaults(mafiaSettings.players); sync(); };
+ document.querySelector('#mafia-settings').onsubmit = e => {
+  e.preventDefault();
+  mafiaSettings = {players: Number(document.querySelector('#mafia-players').value), mafia: Number(document.querySelector('#mafia-count').value), doctor: document.querySelector('#mafia-doctor').value === 'true', detective: document.querySelector('#mafia-detective').value === 'true'};
+  try { game = createMafia(mafiaSettings); setupError = null; player = 0; mafiaHandoff(); }
+  catch (error) { setupError = error.message; document.querySelector('#mafia-error').textContent = t(setupError); }
+ };
+}
+function mafiaHandoff() {
+ screen = 'mafiaHandoff';
+ show(`<div class="center">${top(playerLabel(), t('passTo', {player: player + 1}), t('winkPrivacy'))}<div class="card"><div class="seal" aria-hidden="true">◎</div><h2>${t('winkHidden')}</h2></div><button id="mafia-reveal" class="primary">${t('winkReveal')}</button><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#mafia-reveal').onclick = mafiaSecret; document.querySelector('#end').onclick = end;
+}
+function mafiaSecret() {
+ screen = 'mafiaSecret'; const role = game.players[player].role;
+ show(`<div class="center">${top(playerLabel(), t('secretTitle'), t('winkPrivacy'))}<div class="card secret"><h2>${t('mafiaRole_' + role)}</h2><p>${t('mafiaHelp_' + role)}</p></div><button id="mafia-next" class="primary">${t(player === game.players.length - 1 ? 'mafiaHideModerator' : 'hideNext')}</button><p class="hint">${t('hideHint')}</p></div>`);
+ document.querySelector('#mafia-next').onclick = () => { player++; if (player < game.players.length) mafiaHandoff(); else mafiaGate(); };
+}
+function mafiaGate() {
+ screen = 'mafiaGate';
+ show(`${top(t('mafiaOption'), t('mafiaModerator'), t('mafiaGateText'))}<div class="card">${mafiaRules()}</div><button id="mafia-open" class="primary">${t('mafiaOpen')}</button><button id="end" class="quiet">${t('end')}</button>`);
+ document.querySelector('#mafia-open').onclick = () => { if (startMafiaNight(game)) mafiaDraft = {attack: '', protect: '', inspect: ''}; mafiaNight(); };
+ document.querySelector('#end').onclick = end;
+}
+function mafiaNight() {
+ screen = 'mafiaNight';
+ const alive = game.players.filter(p => p.alive);
+ const doctor = alive.some(p => p.role === 'doctor'), detective = alive.some(p => p.role === 'detective');
+ const select = (key, players) => `<label for="mafia-${key}">${t('mafiaAction_' + key)}</label><select id="mafia-${key}"><option value="">${t('mafiaChoose')}</option>${players.map(p => `<option value="${p.number}">${t('player', {player: p.number})}</option>`).join('')}</select>`;
+ show(`${top(t('mafiaNightNumber', {round: game.round}), t('mafiaModerator'), t('mafiaNightHelp'))}<div class="card"><h2>${t('mafiaRoster')}</h2>${alive.map(p => `<p>${t('player', {player: p.number})}: ${t('mafiaRole_' + p.role)}</p>`).join('')}</div><div class="card"><div class="field">${select('attack', alive.filter(p => p.role !== 'mafia'))}</div>${doctor ? `<div class="field">${select('protect', alive)}</div>` : ''}${detective ? `<div class="field">${select('inspect', alive.filter(p => p.role !== 'detective'))}<button id="mafia-investigate" class="secondary" ${game.investigation ? 'disabled' : ''}>${t('mafiaInvestigate')}</button><p id="mafia-clue" role="status">${game.investigation ? t(game.investigation.mafia ? 'mafiaClueYes' : 'mafiaClueNo', {player: game.investigation.number}) : ''}</p></div>` : ''}</div><p id="mafia-error" class="error" role="alert"></p><button id="mafia-dawn" class="primary">${t('mafiaDawn')}</button><button id="mafia-lock" class="secondary">${t('mafiaLock')}</button><button id="end" class="quiet">${t('end')}</button>`);
+ for (const key of ['attack', 'protect', 'inspect']) {
+  const el = document.querySelector('#mafia-' + key);
+  if (el) { el.value = mafiaDraft[key]; el.onchange = () => { mafiaDraft[key] = el.value; }; }
+ }
+ if (detective) document.querySelector('#mafia-investigate').onclick = () => {
+  if (investigateMafia(game, Number(mafiaDraft.inspect))) mafiaNight();
+  else document.querySelector('#mafia-error').textContent = t('mafiaChoose');
+ };
+ document.querySelector('#mafia-dawn').onclick = () => {
+  confirmAction('mafiaDawn', 'mafiaDawnConfirm', 'mafiaDawn', () => {
+   if (resolveMafiaNight(game, Number(mafiaDraft.attack), doctor ? Number(mafiaDraft.protect) : null)) mafiaDay();
+   else document.querySelector('#mafia-error').textContent = t('mafiaNightError');
+  });
+ };
+ document.querySelector('#mafia-lock').onclick = mafiaGate; document.querySelector('#end').onclick = end;
+}
+function mafiaDay() {
+ if (game.phase === 'finished') return mafiaResults();
+ screen = 'mafiaDay';
+ show(`${top(t('mafiaDayNumber', {round: game.round}), t('mafiaDiscuss'), t(game.lastNight === null ? 'mafiaNobody' : 'mafiaEliminated', {player: game.lastNight}))}<div class="card"><p>${t('mafiaVoteHelp')}</p><label for="mafia-vote">${t('mafiaVoteTarget')}</label><select id="mafia-vote"><option value="">${t('mafiaNoVote')}</option>${game.players.filter(p => p.alive).map(p => `<option value="${p.number}">${t('player', {player: p.number})}</option>`).join('')}</select></div><div class="card"><h2>${t('mafiaPublicRoster')}</h2>${game.players.map(p => `<p>${t('player', {player: p.number})} · ${t(p.alive ? 'mafiaAlive' : 'mafiaOut')}</p>`).join('')}</div><button id="mafia-vote-submit" class="primary">${t('mafiaVote')}</button><button id="end" class="quiet">${t('end')}</button>`);
+ document.querySelector('#mafia-vote-submit').onclick = () => {
+  const value = document.querySelector('#mafia-vote').value;
+  confirmAction('mafiaVote', 'mafiaVoteConfirm', 'mafiaVote', () => { if (voteMafia(game, value === '' ? null : Number(value))) { if (game.phase === 'finished') mafiaResults(); else mafiaGate(); } });
+ };
+ document.querySelector('#end').onclick = end;
+}
+function mafiaResults() {
+ screen = 'mafiaResults';
+ show(`${top(t('mafiaOption'), t('mafiaWinner_' + game.winner), t('mafiaWinRule'))}<div class="card">${game.players.map(p => `<p>${t('player', {player: p.number})}: ${t('mafiaRole_' + p.role)} · ${t(p.alive ? 'mafiaAlive' : 'mafiaOut')}</p>`).join('')}</div><button id="mafia-again" class="primary">${t('again')}</button><button id="mafia-back" class="secondary">${t('changeSettings')}</button>`);
+ document.querySelector('#mafia-again').onclick = () => { game = createMafia(game.settings); player = 0; mafiaHandoff(); }; document.querySelector('#mafia-back').onclick = setup;
+}
+function hideMafiaSecrets() {
+ if (screen === 'mafiaSecret') mafiaHandoff();
+ if (screen === 'mafiaNight') { document.querySelectorAll('dialog').forEach(d => d.close()); mafiaGate(); }
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -382,13 +467,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
-window.addEventListener('pagehide', () => { if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();

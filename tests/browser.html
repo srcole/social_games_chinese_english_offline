@@ -160,6 +160,44 @@ try {
  assert([...doc.querySelectorAll('.three-scores h2')].map(el => el.textContent).join(',') === '20,10', 'three-round results total both teams');
  click('[data-game="charades"]');
  assert(get('#charades-start') && !get('dialog'), 'finished three-round game switches directly to Charades');
+ click('[data-game="mafia"]');
+ if (doc.documentElement.lang !== 'en') switchLanguage();
+ assert(get('#mafia-players').value === '8' && get('#mafia-count').value === '2', 'Mafia defaults to 8 players and 2 Mafia');
+ const inputMafia = (selector, value, event = 'input') => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event(event)); };
+ inputMafia('#mafia-players', '5');
+ assert(get('#mafia-count').value === '1' && get('#mafia-doctor').value === 'false' && get('#mafia-detective').value === 'false', 'small group gets simple suggested roles');
+ inputMafia('#mafia-players', '8'); inputMafia('#mafia-count', '1'); inputMafia('#mafia-players', '9');
+ assert(get('#mafia-count').value === '1', 'custom Mafia count survives player changes');
+ click('#mafia-auto'); assert(get('#mafia-count').value === '2', 'suggested roles can be restored');
+ inputMafia('#mafia-players', '4');
+ switchLanguage(); assert(get('#mafia-players').value === '4', 'Mafia settings survive language change'); switchLanguage();
+ inputMafia('#mafia-count', '2'); click('#mafia-settings .primary');
+ assert(get('#mafia-error').textContent.length > 0, 'Mafia parity setup is rejected');
+ inputMafia('#mafia-count', '1'); click('#mafia-settings .primary');
+ let mafiaNumber;
+ for (let n = 1; n <= 4; n++) {
+  assert(!get('.secret'), 'Mafia handoff contains no revealed role');
+  click('#mafia-reveal');
+  if (get('.secret h2').textContent === 'Mafia') mafiaNumber = n;
+  if (n === 1) {
+   frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+   assert(!get('.secret'), 'Mafia role hides when page is left'); click('#mafia-reveal');
+  }
+  click('#mafia-next');
+ }
+ assert(get('#mafia-open') && !get('#mafia-attack'), 'moderator gate hides night controls');
+ click('#mafia-open');
+ const target = [...get('#mafia-attack').options].find(option => option.value);
+ inputMafia('#mafia-attack', target.value, 'change');
+ frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+ assert(!get('#mafia-attack'), 'leaving moderator screen hides night secrets');
+ click('#mafia-open'); assert(get('#mafia-attack').value === target.value, 'night draft survives privacy gate');
+ click('#mafia-dawn'); click('#confirm');
+ assert(get('#mafia-vote') && !get('#mafia-attack'), 'dawn shows public voting screen');
+ set('#mafia-vote', String(mafiaNumber)); click('#mafia-vote-submit'); click('#confirm');
+ assert(get('h1').textContent === 'The village wins!', 'voting out final Mafia declares village winner');
+ click('#mafia-again'); assert(get('#mafia-reveal'), 'Mafia replay starts private role handoff');
+ click('[data-game="charades"]'); click('#confirm');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>

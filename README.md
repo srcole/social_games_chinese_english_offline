@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, and Secret Wink / 秘密眨眼. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, and Mafia / 黑手党. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `wink.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `wink.js`, `mafia.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -51,3 +51,11 @@ Each round ends only when every card has been guessed. The exact same deck is re
 ## Secret Wink / 秘密眨眼
 
 For 3–30 players: one secret Messenger, one secret Detective, and everyone else a Contact. Pass the phone to view and hide each role. The timer starts only after everyone is ready, and defaults to Contacts + 1 minutes (customizable from 1–60). The Messenger must identify and wink at every Contact. Each Contact waits briefly, then says “Message received” once; record their player number on the phone. All Contacts must acknowledge before the deadline for their team and the Messenger to win. The Detective can make one accusation at any time, including when spotting a wink: correct wins immediately, wrong loses immediately. Timeout is a Detective win. Players judge physical signals and record spoken actions promptly; the app cannot detect winks. Language changes preserve roles and the deadline, and leaving a revealed role hides it.
+
+## Mafia / 黑手党
+
+For 4–30 players plus one non-playing moderator (excluded from the player count). Suggested roles update with the player count: one Mafia per four players, rounded down with a minimum of one; one Doctor from 6 players; one Detective from 7 players. Customize the Mafia count and toggle either special role independently; ordinary Villagers fill the remaining seats. Manual changes stay fixed until “Use suggested roles” is selected. Mafia must start as a minority, with at least one ordinary Villager.
+
+Pass the phone to reveal and hide each role privately, then give it to the moderator. Night controls show the living roles and are only for the moderator. Everyone closes their eyes; wake Mafia together to choose a non-Mafia target, then Doctor to protect any living player (self and consecutive protection allowed), then Detective to check one other living player. Each role goes back to sleep before the next wakes. The moderator privately signals the investigation result; the app allows one check per night. Actions resolve simultaneously, including actions by players targeted that night. Dead special roles no longer act. Hiding or leaving the moderator screen conceals roles and choices without losing progress; this privacy gate is not a password lock.
+
+Dawn publicly announces the eliminated player or that nobody was eliminated, without disclosing roles, protection, or investigation. Living players discuss and vote aloud. Record the final vote, or no elimination for an agreed skipped vote or a tied revote. The village (including Doctor and Detective) wins once all Mafia are eliminated; Mafia wins at parity or majority among living players. Eliminated players stay silent and roles are revealed only at game end. Replay keeps settings and reshuffles roles. Both interface languages and offline use are supported.
