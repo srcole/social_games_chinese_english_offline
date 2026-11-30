@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, and Secret Sketch / 秘密画手. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, and Word Detour / 绕词猜猜. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -70,3 +70,13 @@ Pass the phone privately: everyone receives the same word except exactly one Blu
 The app chooses a starting seat and tracks one continuous pen stroke per player per round, in numbered seating order. The drawing stays on paper. No erasing, letters, numbers, or saying the word. After the configured rounds, discuss without naming the word and vote simultaneously for one other player. Record the most-voted player; a tie or an incorrect accusation wins for the Bluffer.
 
 If the Bluffer is identified, the informed artists win unless the final-guess option is enabled. In that case, the Bluffer speaks one guess before anyone reveals the answer. Confirm the guess is final to reveal the word, then the group judges it: an equivalent English or Chinese answer wins for the Bluffer; otherwise the artists win. Public drawing, voting, and guessing screens never show the secret word. Replay retains settings and deals new roles and a fresh prompt. Works offline once cached, with both interface languages.
+
+## Word Detour / 绕词猜猜
+
+An original forbidden-word team guessing game with 30 freshly authored cards at each of three difficulty levels. The answer/forbidden-list combinations are written for this site using ordinary bilingual vocabulary; no commercial card text, artwork, or branding is included. Each card has an answer and five possible forbidden concepts, all with English, Simplified Chinese, and pinyin. Choose three forbidden words (the first three) or all five.
+
+Defaults: 6 players, 2 teams, easy cards, bilingual display, 60-second turns, 3 turns per team, 3 forbidden words, and free passes. Customize 4–30 players, 2–4 teams (at least two players each), 30–180 seconds, 1–20 turns per team, difficulty, language, forbidden count, and pass penalty. Settings are saved separately. Players are assigned alternately to teams A–D, keeping team sizes within one player of each other. The roster shows numbered seats; each team rotates its clue-giver on successive turns.
+
+The clue-giver and one opponent monitor view the card privately; the clue-giver’s teammates guess aloud. Describe the target without saying it, any part or form of it, or any displayed forbidden concept (including translations). No spelling, initials, sound-alike clues, gestures, or pointing. Use the selected language, or either language in bilingual mode. The monitor judges clues; no speech recording or automatic speech checking is used. Guessers may say any words.
+
+Correct guesses earn +1; forbidden clues cost −1; passes score 0 or −1 according to settings. The timer uses elapsed wall time and continues when a card is hidden or the app is backgrounded. Leaving the page conceals the live card until explicitly shown again. At timeout, late scoring is rejected and the unfinished card is discarded for 0 points. Scores may be negative. Cards do not repeat until the selected deck is exhausted; it then reshuffles without immediately repeating the previous card. A turn summary shows attempted cards and points. Every team receives the same number of turns; highest score wins and ties remain ties. Replay preserves settings and resets scores. The game works offline after caching.

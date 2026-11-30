@@ -1,3 +1,4 @@
+import { detourDefaults, validateDetour, createDetour, detourTurn, startDetourTurn, expireDetour, markDetour, advanceDetour } from './detour.js';
 import { sketchDefaults, validateSketch, createSketch, startSketch, sketchTurn, advanceSketch, voteSketch, revealSketchGuess, judgeSketchGuess } from './sketch.js';
 import { mafiaDefaults, createMafia, startMafiaNight, investigateMafia, resolveMafiaNight, voteMafia } from './mafia.js';
 import { createWink, startWink, expireWink, actWink } from './wink.js';
@@ -44,10 +45,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -67,6 +68,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing');
+ if (selectedGame === 'detour') return detourSetup();
  if (selectedGame === 'sketch') return sketchSetup();
  if (selectedGame === 'mafia') return mafiaSetup();
  if (selectedGame === 'wink') return winkSetup();
@@ -565,6 +567,72 @@ function sketchResults() {
  document.querySelector('#sketch-again').onclick = startSketchGame; document.querySelector('#sketch-back').onclick = setup;
 }
 
+let detourSettings = {...detourDefaults, ...read('wc-detour-settings', {})}, detourCovered = false;
+try { validateDetour(detourSettings); } catch { detourSettings = {...detourDefaults}; }
+function detourRules() { return `<ol>${['detourRule1', 'detourRule2', 'detourRule3', 'detourRule4'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function detourSetup() {
+ clearInterval(interval); screen = 'detourSetup'; game = null; detourCovered = false;
+ show(`${top(t('detourOption'), t('detourTitle'), t('detourIntro'))}<form id="detour-settings" novalidate><div class="card"><div class="grid">${[['players', 'detourPlayers', 4, 30], ['teams', 'detourTeams', 2, 4], ['seconds', 'detourSeconds', 30, 180], ['rounds', 'detourRounds', 1, 20]].map(([key, label, min, max]) => `<div><label for="detour-${key}">${t(label)}</label><input id="detour-${key}" type="number" min="${min}" max="${max}" step="1" value="${detourSettings[key]}" required inputmode="numeric"></div>`).join('')}</div><div class="field"><label for="detour-difficulty">${t('difficulty')}</label><select id="detour-difficulty">${['easy', 'medium', 'hard'].map(level => `<option value="${level}">${t(level)}</option>`).join('')}</select><p class="hint">${t('detourDeckHint')}</p></div><div class="field"><label for="detour-language">${t('language')}</label><select id="detour-language">${[['en', 'english'], ['zh', 'chinese'], ['both', 'both']].map(([value, key]) => `<option value="${value}">${t(key)}</option>`).join('')}</select></div><div class="field"><label for="detour-forbidden">${t('detourForbiddenCount')}</label><select id="detour-forbidden"><option value="3">3</option><option value="5">5</option></select></div><div class="field"><label for="detour-passPenalty">${t('detourPassPenalty')}</label><select id="detour-passPenalty"><option value="false">${t('detourFreePass')}</option><option value="true">${t('detourMinusPass')}</option></select></div></div><div class="card">${detourRules()}</div><p id="detour-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button></form>`);
+ for (const key of ['difficulty', 'language', 'forbidden', 'passPenalty']) document.querySelector('#detour-' + key).value = String(detourSettings[key]);
+ const capture = () => {
+  for (const key of ['players', 'teams', 'seconds', 'rounds', 'forbidden']) detourSettings[key] = document.querySelector('#detour-' + key).value;
+  for (const key of ['difficulty', 'language']) detourSettings[key] = document.querySelector('#detour-' + key).value;
+  detourSettings.passPenalty = document.querySelector('#detour-passPenalty').value === 'true';
+ };
+ document.querySelectorAll('#detour-settings input, #detour-settings select').forEach(el => { el.oninput = capture; el.onchange = capture; });
+ document.querySelector('#detour-settings').onsubmit = event => {
+  event.preventDefault(); capture();
+  const candidate = {...detourSettings};
+  for (const key of ['players', 'teams', 'seconds', 'rounds', 'forbidden']) candidate[key] = Number(candidate[key]);
+  try { validateDetour(candidate); detourSettings = candidate; save('wc-detour-settings', candidate); setupError = null; game = createDetour(candidate); detourScreen(); }
+  catch (error) { setupError = error.message; document.querySelector('#detour-error').textContent = t(setupError); }
+ };
+}
+function detourTeam(team) { return t('detourTeam', {team: String.fromCharCode(65 + team)}); }
+function detourScores() {
+ return `<div class="card detour-scores">${game.scores.map((score, team) => `<p><strong>${detourTeam(team)}</strong> · ${t('detourPoints', {score})}</p>`).join('')}</div>`;
+}
+function detourScreen() {
+ clearInterval(interval); expireDetour(game); screen = 'detourScreen';
+ const turn = detourTurn(game), playing = game.phase === 'playing';
+ let body;
+ if (playing) {
+  const card = game.deck[0];
+  body = `${top(detourTeam(turn.team), detourCovered ? t('detourCovered') : t('detourCluegiver', {player: turn.player}), t('detourPrivacy'))}<div id="detour-timer" class="timer center" role="timer" aria-label="${t('detourTime')}"></div><p class="center">${detourTeam(turn.team)} · ${t('detourPoints', {score: game.scores[turn.team]})}</p>${detourCovered ? `<div class="card"><p>${t('detourCoveredHelp')}</p></div><button id="detour-uncover" class="primary">${t('detourUncover')}</button>` : `<div class="card secret center detour-card">${word(card.target)}</div><div class="card detour-forbidden"><h2>${t('detourAvoid')}</h2><ul>${card.forbidden.slice(0, game.settings.forbidden).map(w => `<li>${word(w)}</li>`).join('')}</ul></div><button id="detour-correct" class="primary">${t('detourCorrect')}</button><div class="grid detour-controls"><button id="detour-pass" class="secondary">${t(game.settings.passPenalty ? 'detourPassMinus' : 'detourPassFree')}</button><button id="detour-forbidden-hit" class="secondary">${t('detourViolation')}</button></div><button id="detour-hide" class="quiet">${t('detourHide')}</button>`}`;
+ } else if (game.phase === 'ready') {
+  body = `${top(t('detourRound', {round: turn.round, total: game.settings.rounds}), detourTeam(turn.team), t('detourCluegiver', {player: turn.player}))}${detourScores()}<div class="card"><h2>${t('detourRoster')}</h2>${game.teams.map((members, team) => `<p><strong>${detourTeam(team)}</strong>: ${members.map(player => t('player', {player})).join(uiLanguage === 'zh' ? '、' : ', ')}</p>`).join('')}<p>${t('detourHandoff')}</p><p>${t(game.settings.passPenalty ? 'detourMinusPass' : 'detourFreePass')}</p></div><details class="card"><summary>${t('detourRules')}</summary>${detourRules()}</details><button id="detour-start-turn" class="primary">${t('detourBegin', {seconds: game.settings.seconds})}</button>`;
+ } else if (game.phase === 'turnEnd') {
+  body = `${top(detourTeam(turn.team), t('detourTimeUp'), t('detourTurnScore', {score: game.answers.reduce((sum, a) => sum + a.points, 0)}))}${detourScores()}<div class="card"><h2>${t('detourReview')}</h2>${game.answers.map(answer => `<div class="result-word">${word(answer.card.target)}<p>${t('detourAction_' + answer.action)} · ${t('detourPoints', {score: answer.points})}</p></div>`).join('')}</div><button id="detour-next" class="primary">${t(game.turn + 1 === game.settings.rounds * game.settings.teams ? 'detourFinal' : 'detourNext')}</button>`;
+ } else {
+  const best = Math.max(...game.scores), winners = game.scores.flatMap((score, i) => score === best ? [detourTeam(i)] : []);
+  body = `${top(t('detourOption'), t(winners.length === 1 ? 'detourWinner' : 'detourTie', {teams: winners.join(' · ')}), t('detourFinished'))}${detourScores()}<button id="detour-again" class="primary">${t('again')}</button><button id="detour-back" class="secondary">${t('changeSettings')}</button>`;
+ }
+ show(body + (game.phase !== 'finished' ? `<button id="end" class="quiet">${t('end')}</button>` : ''));
+ const endButton = document.querySelector('#end'); if (endButton) endButton.onclick = end;
+ if (playing) {
+  if (detourCovered) document.querySelector('#detour-uncover').onclick = () => { detourCovered = false; detourScreen(); };
+  else {
+   for (const [id, action] of [['correct', 'correct'], ['pass', 'pass'], ['forbidden-hit', 'forbidden']]) document.querySelector('#detour-' + id).onclick = () => { markDetour(game, action); detourScreen(); };
+   document.querySelector('#detour-hide').onclick = () => { detourCovered = true; detourScreen(); };
+  }
+  const tick = () => {
+   if (expireDetour(game)) { document.querySelectorAll('dialog').forEach(d => d.close()); detourCovered = false; detourScreen(); }
+   else document.querySelector('#detour-timer').textContent = `${remainingSeconds(game.deadline)}s`;
+  };
+  interval = setInterval(tick, 100); tick();
+ } else if (game.phase === 'ready') document.querySelector('#detour-start-turn').onclick = () => { detourCovered = false; startDetourTurn(game); detourScreen(); };
+ else if (game.phase === 'turnEnd') document.querySelector('#detour-next').onclick = () => { advanceDetour(game); detourScreen(); };
+ else {
+  document.querySelector('#detour-again').onclick = () => { game = createDetour(game.settings); detourCovered = false; detourScreen(); };
+  document.querySelector('#detour-back').onclick = setup;
+ }
+}
+function hideDetourCard() {
+ if (screen === 'detourScreen' && game.phase === 'playing') {
+  detourCovered = true; document.querySelectorAll('dialog').forEach(d => d.close()); detourScreen();
+ }
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty', 'clueMode', 'clueTurns'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -572,13 +640,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
-window.addEventListener('pagehide', () => { if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideDetourCard(); if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { hideDetourCard(); if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();
