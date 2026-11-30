@@ -1,3 +1,4 @@
+import { circleDefaults, validateCircle, createCircle, drawCircleCategory, startCircleRound, expireCircle, acceptCircleAnswer, failCircleAnswer, pauseCircle, resumeCircle, nextCircleRound } from './circle.js';
 import { foreheadDefaults, validateForehead, createForehead, foreheadTurn, startForeheadTurn, syncForehead, markForehead, advanceForehead } from './forehead.js';
 import { detourDefaults, validateDetour, createDetour, detourTurn, startDetourTurn, expireDetour, markDetour, advanceDetour } from './detour.js';
 import { sketchDefaults, validateSketch, createSketch, startSketch, sketchTurn, advanceSketch, voteSketch, revealSketchGuess, judgeSketchGuess } from './sketch.js';
@@ -46,10 +47,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -69,6 +70,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing', 'forehead-playing');
+ if (selectedGame === 'circle') return circleSetup();
  if (selectedGame === 'forehead') return foreheadSetup();
  if (selectedGame === 'detour') return detourSetup();
  if (selectedGame === 'sketch') return sketchSetup();
@@ -705,6 +707,90 @@ function hideForeheadCard() {
  }
 }
 
+let circleSettings = {...circleDefaults, ...read('wc-circle-settings', {})};
+try { validateCircle(circleSettings); } catch { circleSettings = {...circleDefaults}; }
+function circleRules() { return `<ol>${['circleRule1', 'circleRule2', 'circleRule3'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function circleSetup() {
+ clearInterval(interval); screen = 'circleSetup'; game = null;
+ show(`${top(t('circleOption'), t('circleTitle'), t('circleIntro'))}<form id="circle-settings" novalidate><div class="card"><div class="grid"><div><label for="circle-players">${t('circlePlayers')}</label><input id="circle-players" type="number" min="2" max="30" step="1" value="${circleSettings.players}" required inputmode="numeric"></div><div><label for="circle-difficulty">${t('circleDifficulty')}</label><select id="circle-difficulty">${['easy', 'medium', 'hard'].map(level => `<option value="${level}">${t('circleLevel_' + level)}</option>`).join('')}</select></div></div><div class="field"><label for="circle-language">${t('circleLanguage')}</label><select id="circle-language">${[['en', 'english'], ['zh', 'chinese'], ['both', 'both']].map(([value, key]) => `<option value="${value}">${t(key)}</option>`).join('')}</select></div><div class="field"><label for="circle-letters">${t('circleLetters')}</label><select id="circle-letters">${['none', 'english', 'pinyin'].map(mode => `<option value="${mode}">${t('circleLetterMode_' + mode)}</option>`).join('')}</select><p id="circle-letter-hint" class="hint"></p></div><div class="field"><label for="circle-timed">${t('circleTiming')}</label><select id="circle-timed"><option value="true">${t('circleTimed')}</option><option value="false">${t('circleUntimed')}</option></select></div><div class="field" id="circle-seconds-field"><label for="circle-seconds">${t('circleSeconds')}</label><input id="circle-seconds" type="number" min="5" max="120" step="1" value="${circleSettings.seconds}" required inputmode="numeric"></div></div><div class="card">${circleRules()}<p class="hint">${t('circleDeckHint')}</p></div><p id="circle-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button></form>`);
+ for (const key of ['difficulty', 'language', 'letters', 'timed']) document.querySelector('#circle-' + key).value = String(circleSettings[key]);
+ const hints = () => {
+  document.querySelector('#circle-letter-hint').textContent = t('circleLetterRule_' + circleSettings.letters);
+  document.querySelector('#circle-seconds-field').hidden = !circleSettings.timed;
+  document.querySelector('#circle-seconds').disabled = !circleSettings.timed;
+ };
+ const capture = () => {
+  for (const key of ['players', 'seconds', 'difficulty', 'language', 'letters']) circleSettings[key] = document.querySelector('#circle-' + key).value;
+  circleSettings.timed = document.querySelector('#circle-timed').value === 'true'; hints();
+ };
+ hints(); document.querySelectorAll('#circle-settings input, #circle-settings select').forEach(el => { el.oninput = capture; el.onchange = capture; });
+ document.querySelector('#circle-settings').onsubmit = event => {
+  event.preventDefault(); capture(); const candidate = {...circleSettings, players: Number(circleSettings.players), seconds: Number(circleSettings.seconds)};
+  try { validateCircle(candidate); circleSettings = candidate; save('wc-circle-settings', candidate); setupError = null; game = createCircle(candidate); circleScreen(); }
+  catch (error) { setupError = error.message; document.querySelector('#circle-error').textContent = t(setupError); }
+ };
+}
+function circlePrompt() {
+ return `<div class="card secret center circle-prompt">${word(game.category)}${game.letter ? `<p>${t('circleStartsWith')}</p><div class="circle-letter">${game.letter}</div>` : ''}</div><p class="hint">${t('circleLetterRule_' + game.settings.letters)}</p>`;
+}
+function circleRoster() {
+ return `<details class="card"><summary>${t('circleRemaining', {count: game.alive.length})}</summary><p>${game.alive.map(player => t('player', {player})).join(uiLanguage === 'zh' ? '、' : ', ')}</p></details>`;
+}
+function circleScreen() {
+ clearInterval(interval); expireCircle(game); screen = 'circleScreen';
+ let body;
+ if (game.phase === 'ready') {
+  body = `${top(t('circleRound', {round: game.round}), t('circleReady'), t('circleFirst', {player: game.current}))}${circlePrompt()}<div class="card">${circleRules()}<p>${t(game.settings.timed ? 'circleTimedHelp' : 'circleUntimedHelp', {seconds: game.settings.seconds})}</p></div><button id="circle-begin" class="primary">${t('circleBegin')}</button><button id="circle-redraw" class="secondary">${t('circleRedraw')}</button>${circleRoster()}`;
+ } else if (game.phase === 'playing') {
+  body = `${top(t('circleRound', {round: game.round}), t('circleYourTurn', {player: game.current}), t('circleSayItem'))}${circlePrompt()}${game.settings.timed ? `<div class="center"><div id="circle-timer" class="timer" role="timer" aria-label="${t('circleTime')}"></div><p id="circle-timer-status" role="status"></p><button id="circle-pause" class="secondary">${t(game.pausedMs === null ? 'pause' : 'resume')}</button></div>` : ''}<p>${t('circleAccepted', {count: game.accepted})}</p><button id="circle-accept" class="primary" ${game.pausedMs !== null ? 'disabled' : ''}>${t('circleAccept')}</button><button id="circle-fail" class="secondary">${t('circleFail')}</button>${circleRoster()}`;
+ } else if (game.phase === 'roundEnd') {
+  body = `${top(t('circleRound', {round: game.round}), t('circleOut', {player: game.eliminated}), t('circleReason_' + game.reason))}${circlePrompt()}<p>${t('circleAccepted', {count: game.accepted})}</p>${circleRoster()}<button id="circle-next" class="primary">${t('circleNext')}</button>`;
+ } else {
+  body = `${top(t('circleOption'), t('circleWinner', {player: game.alive[0]}), t('circleLastOut', {player: game.eliminated}))}<div class="card"><h2>${t('circleHistory')}</h2>${game.history.map(item => `<p>${t('circleHistoryRow', {round: item.round, player: item.player})} · ${t('circleReason_' + item.reason)}</p>`).join('')}</div><button id="circle-again" class="primary">${t('again')}</button><button id="circle-back" class="secondary">${t('changeSettings')}</button>`;
+ }
+ show(body + (game.phase !== 'finished' ? `<button id="end" class="quiet">${t('end')}</button>` : ''));
+ const endButton = document.querySelector('#end'); if (endButton) endButton.onclick = end;
+ if (game.phase === 'ready') {
+  document.querySelector('#circle-begin').onclick = () => { startCircleRound(game); circleScreen(); };
+  document.querySelector('#circle-redraw').onclick = () => { drawCircleCategory(game); circleScreen(); };
+ } else if (game.phase === 'playing') {
+  document.querySelector('#circle-accept').onclick = () => { acceptCircleAnswer(game); circleScreen(); };
+  document.querySelector('#circle-fail').onclick = confirmCircleFailure;
+  if (game.settings.timed) {
+   document.querySelector('#circle-pause').onclick = () => { if (game.pausedMs === null) pauseCircle(game); else resumeCircle(game); circleScreen(); };
+   const tick = () => {
+    if (expireCircle(game)) { document.querySelectorAll('dialog').forEach(d => d.close()); circleScreen(); return; }
+    document.querySelector('#circle-timer').textContent = `${game.pausedMs === null ? remainingSeconds(game.deadline) : Math.ceil(game.pausedMs / 1000)}s`;
+    const status = document.querySelector('#circle-timer-status'); const message = t(game.pausedMs === null ? 'circleTimerRunning' : 'timerPaused');
+    if (status.textContent !== message) status.textContent = message;
+   };
+   interval = setInterval(tick, 100); tick();
+  }
+ } else if (game.phase === 'roundEnd') document.querySelector('#circle-next').onclick = () => { nextCircleRound(game); circleScreen(); };
+ else {
+  document.querySelector('#circle-again').onclick = () => { game = createCircle(game.settings); circleScreen(); };
+  document.querySelector('#circle-back').onclick = setup;
+ }
+}
+function confirmCircleFailure() {
+ if (expireCircle(game)) { circleScreen(); return; }
+ const resumeAfterCancel = game.settings.timed && game.pausedMs === null;
+ if (resumeAfterCancel) pauseCircle(game);
+ circleScreen();
+ const dialog = document.createElement('dialog'); let confirmed = false;
+ dialog.setAttribute('aria-labelledby', 'circle-confirm-title');
+ dialog.innerHTML = `<h2 id="circle-confirm-title">${t('circleOut', {player: game.current})}</h2><p>${t('circleFailConfirm')}</p><button id="circle-confirm" class="primary">${t('circleConfirmOut')}</button><button id="circle-cancel" class="secondary">${t('keepPlaying')}</button>`;
+ document.body.append(dialog);
+ dialog.addEventListener('close', () => {
+  dialog.remove();
+  if (!confirmed && resumeAfterCancel) resumeCircle(game);
+  circleScreen();
+ });
+ dialog.querySelector('#circle-confirm').onclick = () => { confirmed = true; failCircleAnswer(game); dialog.close(); };
+ dialog.querySelector('#circle-cancel').onclick = () => dialog.close();
+ dialog.showModal(); dialog.querySelector('#circle-cancel').focus();
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty', 'clueMode', 'clueTurns'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -712,7 +798,7 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen, foreheadSetup, foreheadScreen })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen, foreheadSetup, foreheadScreen, circleSetup, circleScreen })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };

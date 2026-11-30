@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, Word Detour / 绕词猜猜, and Forehead Clues / 额头猜词. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, Word Detour / 绕词猜猜, Forehead Clues / 额头猜词, and Category Circle / 词类接龙. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `forehead.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `forehead.js`, `circle.js`, `circle-categories.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -90,3 +90,13 @@ Defaults: 4 players, easy words, bilingual display, spoken descriptions, 60 seco
 The handoff screen reveals no word. Start a three-second orientation countdown, face the screen toward friends, then guess as they give clues. The guesser never looks at the live screen. In spoken mode, no saying/translating/spelling the answer, parts of it, sound-alike hints, or gestures. Silent mode allows gestures but no speech, sounds, letters, or pointing at the answer. Combined mode allows either kind of clue with the same answer restrictions. A friend taps Correct (+1) or Pass (0); no motion controls or device permissions are needed.
 
 All players guess in numbered order, repeated for the chosen rounds. The timer starts after the orientation countdown and uses elapsed wall time, including time in the background. Leaving the app or hiding the word conceals it until a friend explicitly reveals it; this does not pause the timer. Late taps cannot score. Unfinished words are discarded for 0 points. Review attempted words at the end of each turn; the final scoreboard declares the highest scorer or tied winners. Replay keeps settings and resets scores. Live cards use large text with a compact landscape layout. English and Chinese interfaces and offline caching are supported.
+
+## Category Circle / 词类接龙
+
+An original oral category game with 20 authored prompts per difficulty (60 total), all in English and Simplified Chinese with pinyin. No commercial prompt lists, artwork, or branding are used. Defaults: 5 players, easy categories, bilingual display, no starting-letter restriction, and 15 seconds per answer. Customize 2–30 players, easy/medium/hard categories, display language, timed or untimed turns, and 5–120 seconds per answer. Settings are saved separately.
+
+Starting letters are optional. English mode requires an English answer beginning with the displayed letter (ignore an initial a/an/the). Pinyin mode requires a Chinese answer whose first syllable starts with that letter; ignore tones, and count zh/ch/sh as Z/C/S. Category display language is independent of this rule. Without a letter, agree on English, Chinese, or both before play. Random letters come from per-category shortlists, and the ready screen allows a fresh category draw before starting. Categories do not repeat until the pool is exhausted.
+
+All players see one category and one optional letter. Follow numbered order, saying a new item each turn. The group judges validity and remembers earlier answers; translated or slightly altered repeats do not count. Tap Accept answer to rotate to the next player and reset their timer. The app does not transcribe or validate spoken answers. Pause/resume is available to settle disputes. Confirming that someone has no valid new answer eliminates them and ends the category. The confirmation pauses a running timer; cancelling resumes its remaining time.
+
+Timeout also eliminates the current player and rejects late acceptance. A timer continues in the background but stops after one elimination, waiting for the group to start a new category. The next surviving player after the eliminated seat starts; previously eliminated players are skipped. New categories reset the answer count and repetition rule. The last survivor wins, with an elimination history and replay preserving settings. Untimed mode has no expiry and uses group-confirmed eliminations. The game works offline once cached.
