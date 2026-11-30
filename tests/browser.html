@@ -409,6 +409,60 @@ try {
  click('#circle-settings .primary'); click('#circle-begin');
  assert(!get('#circle-timer') && !get('.circle-letter'), 'untimed Category Circle can run with no letter restriction');
  click('#end'); click('#confirm');
+ click('[data-game="blend"]');
+ if (doc.documentElement.lang !== 'en') switchLanguage();
+ const blendInput = (selector, value) => { set(selector, value); get(selector).dispatchEvent(new frame.contentWindow.Event('input')); };
+ blendInput('#blend-players', '2'); click('#blend-settings .primary');
+ assert(get('#blend-error').textContent.length > 0, 'Blend In validates player count');
+ blendInput('#blend-players', '3'); blendInput('#blend-rounds', '2'); blendInput('#blend-countdown', '3');
+ blendInput('#blend-difficulty', 'medium'); blendInput('#blend-language', 'both'); blendInput('#blend-type', 'fingers');
+ switchLanguage();
+ assert(get('#blend-type').value === 'fingers' && get('#blend-rounds').value === '2', 'Blend In draft settings survive language change');
+ switchLanguage(); click('#blend-settings .primary');
+ assert(JSON.parse(frame.contentWindow.localStorage.getItem('wc-blend-settings')).type === 'fingers', 'Blend In settings persist');
+ let previousBlendPrompt;
+ const blendRealNow = frame.contentWindow.Date.now;
+ let blendNow = blendRealNow(); frame.contentWindow.Date.now = () => blendNow;
+ for (let round = 1; round <= 2; round++) {
+  let blendBluffer, blufferCount = 0, blendPrompt;
+  for (let n = 1; n <= 3; n++) {
+   assert(!get('.secret') && !get('.word-en'), 'Blend In handoff conceals instructions');
+   click('#blend-reveal');
+   if (get('.secret h2')?.textContent === 'You are the Bluffer') {
+    blendBluffer = n; blufferCount++;
+    assert(!get('.word-en') && !get('.word-zh'), 'Blend In Bluffer receives no instruction');
+   } else {
+    const prompt = get('.word-en').textContent;
+    if (blendPrompt) assert(prompt === blendPrompt, 'all informed players receive the same instruction');
+    blendPrompt = prompt;
+    assert(get('.word-zh') && get('.pinyin'), 'Blend In instructions include Chinese and pinyin');
+   }
+   switchLanguage(); switchLanguage();
+   frame.contentWindow.dispatchEvent(new frame.contentWindow.Event('pagehide'));
+   assert(get('#blend-reveal') && !get('.secret'), 'leaving Blend In private screen hides the role and instruction');
+   click('#blend-reveal'); click('#blend-hide-next');
+  }
+  assert(blufferCount === 1, 'Blend In assigns exactly one uninformed player');
+  if (previousBlendPrompt) assert(blendPrompt !== previousBlendPrompt, 'new Blend In round uses a fresh instruction');
+  previousBlendPrompt = blendPrompt;
+  assert(get('#blend-begin') && !get('.word-en') && !get('.word-zh'), 'shared ready screen does not reveal instruction');
+  click('#blend-begin'); assert(get('#blend-timer').textContent === '3' && !get('#blend-to-vote'), 'Blend In waits for shared countdown');
+  blendNow += 3100; switchLanguage(); switchLanguage();
+  assert(get('#blend-to-vote') && !get('.word-en'), 'shared action signal keeps instruction hidden');
+  click('#blend-to-vote'); click('#blend-submit-vote');
+  assert(!get('dialog') && get('#blend-error').textContent, 'Blend In requires explicit vote result');
+  set('#blend-vote', round === 1 ? String(blendBluffer) : 'tie'); click('#blend-submit-vote'); click('#cancel');
+  assert(!get('.word-en') && get('#blend-vote'), 'cancelled Blend In vote keeps secrets hidden');
+  click('#blend-submit-vote'); click('#confirm');
+  assert(get('.word-en').textContent === blendPrompt, 'confirmed vote reveals original instruction');
+  assert(get('h1').textContent === (round === 1 ? 'The informed group wins this round!' : 'The Bluffer wins this round!'), 'Blend In scores caught and tied-vote outcomes');
+  if (round === 1) click('#blend-next-round');
+ }
+ assert(get('#blend-again') && !get('#blend-next-round'), 'Blend In finishes after selected round count');
+ frame.contentWindow.Date.now = blendRealNow;
+ click('#blend-again'); assert(get('#blend-reveal'), 'Blend In replay resets private handoffs');
+ click('[data-game="spy"]'); click('#cancel'); assert(get('#blend-reveal'), 'cancelled switch preserves Blend In');
+ click('[data-game="spy"]'); click('#confirm');
  report.textContent = `PASS (${checks.length} checks)\n${checks.join('\n')}`;
 } catch (error) { report.textContent = `FAIL: ${error.stack}\n${checks.join('\n')}`; }
 </script></body></html>

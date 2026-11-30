@@ -1,6 +1,6 @@
 # Word Circle
 
-A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, Word Detour / 绕词猜猜, Forehead Clues / 额头猜词, and Category Circle / 词类接龙. No dependencies or accounts.
+A phone-first, bilingual party game collection with Spy, Charades / 你比我猜, Three-round guessing / 三轮猜词, Secret Wink / 秘密眨眼, Mafia / 黑手党, Secret Sketch / 秘密画手, Word Detour / 绕词猜猜, Forehead Clues / 额头猜词, Category Circle / 词类接龙, and Blend In / 跟着演. No dependencies or accounts.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ To play on your phone, connect the phone and computer to the same Wi-Fi, find th
 
 For offline use on a phone, serve this folder on an HTTPS static host. Visit once online and wait for “Ready to play offline.” Then reopen the same address offline. Localhost supports offline caching for desktop testing, but a phone visiting a plain HTTP Wi-Fi address does not. No external fonts, APIs, or runtime dependencies are used. An in-progress game is deliberately not saved across reloads; settings and recent word selections are saved when browser storage is available.
 
-When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `forehead.js`, `circle.js`, `circle-categories.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
+When updating deployed files, bump the cache name in `sw.js` so returning devices download the new assets. Deploy `index.html`, `style.css`, `app.js`, `i18n.js`, `game.js`, `charades.js`, `three-round.js`, `three-round-vocabulary.js`, `wink.js`, `mafia.js`, `sketch.js`, `sketch-vocabulary.js`, `detour.js`, `forehead.js`, `circle.js`, `blend.js`, `blend-prompts.js`, `circle-categories.js`, `detour-cards.js`, `vocabulary.js`, `vocabulary-expansion.js`, `vocabulary-expansion-2.js`, `sw.js`, `manifest.webmanifest`, and `icon.svg` together.
 
 ## Rules and defaults
 
@@ -100,3 +100,13 @@ Starting letters are optional. English mode requires an English answer beginning
 All players see one category and one optional letter. Follow numbered order, saying a new item each turn. The group judges validity and remembers earlier answers; translated or slightly altered repeats do not count. Tap Accept answer to rotate to the next player and reset their timer. The app does not transcribe or validate spoken answers. Pause/resume is available to settle disputes. Confirming that someone has no valid new answer eliminates them and ends the category. The confirmation pauses a running timer; cancelling resumes its remaining time.
 
 Timeout also eliminates the current player and rejects late acceptance. A timer continues in the background but stops after one elimination, waiting for the group to start a new category. The next surviving player after the eliminated seat starts; previously eliminated players are skipped. New categories reset the answer count and repetition rule. The last survivor wins, with an elimination history and replay preserving settings. Untimed mode has no expiry and uses group-confirmed eliminations. The game works offline once cached.
+
+## Blend In / 跟着演
+
+An original simultaneous-action bluffing game with 54 authored bilingual instructions, no commercial prompts, artwork, branding, or props. Each difficulty has 18 instructions: six pointing prompts, six finger signals, and six poses/expressions. Easy prompts give direct actions; medium prompts introduce preferences and expressive acting; hard prompts add conditions, simple number rules, and subtler scenarios. Difficulty applies to instructions rather than a word deck. All instructions include English, Simplified Chinese, and pinyin.
+
+Defaults: 5 players, easy difficulty, all action types mixed, bilingual instructions, 3 rounds, and a 5-second countdown. Customize 3–30 players, difficulty, language, mixed/pointing/fingers/poses, 1–10 rounds, and a 3–10-second countdown. Settings are saved independently. Number seats before play. Finger signals use zero to five; subjective answers may differ among informed players.
+
+Privately pass the phone: exactly one randomly selected Bluffer sees only their role and the broad action type. All other players see the same specific instruction. Nobody acts or reads it aloud yet. Hide before passing; leaving a revealed screen hides it without advancing the handoff. After everyone is ready, put the phone where all can see the shared countdown. At the action signal, respond together and hold the response briefly. The Bluffer watches and tries to imitate a plausible action. Stay silent and do not change your response after seeing others.
+
+Then discuss without reading out the instruction and vote simultaneously for one other player. Record the most-voted player or a tie. A correct accusation wins the round for the informed group; an incorrect accusation or tied vote wins for the Bluffer. The confirmation reveals both the instruction and the Bluffer. Each new round deals a new instruction and randomly chooses a Bluffer, resetting private handoffs. Instructions avoid repeats until the selected pool is exhausted, with no immediate repeat when it refills. Public ready/countdown/action/vote screens never show the specific instruction. The countdown uses elapsed wall time and never automatically votes or reveals roles. The final history tallies round outcomes, not fixed teams. Replay preserves settings and starts fresh. Both interface languages and offline caching are supported.

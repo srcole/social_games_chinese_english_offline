@@ -1,3 +1,4 @@
+import { blendDefaults, validateBlend, createBlend, advanceBlendReveal, startBlendAction, syncBlend, beginBlendVote, voteBlend, nextBlendRound } from './blend.js';
 import { circleDefaults, validateCircle, createCircle, drawCircleCategory, startCircleRound, expireCircle, acceptCircleAnswer, failCircleAnswer, pauseCircle, resumeCircle, nextCircleRound } from './circle.js';
 import { foreheadDefaults, validateForehead, createForehead, foreheadTurn, startForeheadTurn, syncForehead, markForehead, advanceForehead } from './forehead.js';
 import { detourDefaults, validateDetour, createDetour, detourTurn, startDetourTurn, expireDetour, markDetour, advanceDetour } from './detour.js';
@@ -47,10 +48,10 @@ function choice(key, options) {
  return `<div class="segmented" role="group" aria-label="${t(key)}">${options.map(([value, label]) => `<button type="button" data-key="${key}" data-value="${value}" aria-pressed="${settings[key] === value}">${t(label)}</button>`).join('')}</div>`;
 }
 let selectedGame = read('wc-game', 'spy');
-if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle'].includes(selectedGame)) selectedGame = 'spy';
+if (!['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle', 'blend'].includes(selectedGame)) selectedGame = 'spy';
 let threeSize = 30, threeMode = 'mixed', threeCounts = defaultThreeCounts();
 function gamePicker() {
- return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
+ return `<div class="segmented game-picker" role="group" aria-label="${t('gameChoice')}">${['spy', 'charades', 'three', 'wink', 'mafia', 'sketch', 'detour', 'forehead', 'circle', 'blend'].map(mode => `<button type="button" data-game="${mode}" aria-pressed="${selectedGame === mode}">${t(mode + 'Option')}</button>`).join('')}</div>`;
 }
 function bindPicker() {
  document.querySelectorAll('[data-game]').forEach(button => button.onclick = () => {
@@ -70,6 +71,7 @@ function bindPicker() {
 }
 function setup() {
  document.body.classList.remove('charades-playing', 'forehead-playing');
+ if (selectedGame === 'blend') return blendSetup();
  if (selectedGame === 'circle') return circleSetup();
  if (selectedGame === 'forehead') return foreheadSetup();
  if (selectedGame === 'detour') return detourSetup();
@@ -791,6 +793,72 @@ function confirmCircleFailure() {
  dialog.showModal(); dialog.querySelector('#circle-cancel').focus();
 }
 
+let blendSettings = {...blendDefaults, ...read('wc-blend-settings', {})}, blendVote = '';
+try { validateBlend(blendSettings); } catch { blendSettings = {...blendDefaults}; }
+function blendRules() { return `<ol>${['blendRule1', 'blendRule2', 'blendRule3'].map(key => `<li>${t(key)}</li>`).join('')}</ol>`; }
+function blendSetup() {
+ clearInterval(interval); screen = 'blendSetup'; game = null;
+ show(`${top(t('blendOption'), t('blendTitle'), t('blendIntro'))}<form id="blend-settings" novalidate><div class="card"><div class="grid">${[['players', 'blendPlayers', 3, 30], ['rounds', 'blendRounds', 1, 10], ['countdown', 'blendCountdown', 3, 10]].map(([key, label, min, max]) => `<div><label for="blend-${key}">${t(label)}</label><input id="blend-${key}" type="number" min="${min}" max="${max}" step="1" value="${blendSettings[key]}" required inputmode="numeric"></div>`).join('')}</div><div class="field"><label for="blend-difficulty">${t('blendDifficulty')}</label><select id="blend-difficulty">${['easy', 'medium', 'hard'].map(level => `<option value="${level}">${t('blendLevel_' + level)}</option>`).join('')}</select><p class="hint">${t('blendDeck')}</p></div><div class="field"><label for="blend-type">${t('blendType')}</label><select id="blend-type">${['mixed', 'point', 'fingers', 'pose'].map(type => `<option value="${type}">${t('blendType_' + type)}</option>`).join('')}</select></div><div class="field"><label for="blend-language">${t('blendLanguage')}</label><select id="blend-language">${[['en', 'english'], ['zh', 'chinese'], ['both', 'both']].map(([value, key]) => `<option value="${value}">${t(key)}</option>`).join('')}</select><p class="hint">${t('chineseHint')}</p></div></div><div class="card">${blendRules()}</div><p id="blend-error" class="error" role="alert">${setupError ? t(setupError) : ''}</p><button class="primary">${t('start')}</button><p class="hint">${t('seating')}</p></form>`);
+ for (const key of ['difficulty', 'language', 'type']) document.querySelector('#blend-' + key).value = blendSettings[key];
+ const capture = () => { for (const key of ['players', 'rounds', 'countdown', 'difficulty', 'language', 'type']) blendSettings[key] = document.querySelector('#blend-' + key).value; };
+ document.querySelectorAll('#blend-settings input, #blend-settings select').forEach(el => { el.oninput = capture; el.onchange = capture; });
+ document.querySelector('#blend-settings').onsubmit = event => {
+  event.preventDefault(); capture(); const candidate = {...blendSettings};
+  for (const key of ['players', 'rounds', 'countdown']) candidate[key] = Number(candidate[key]);
+  try { validateBlend(candidate); blendSettings = candidate; save('wc-blend-settings', candidate); setupError = null; game = createBlend(candidate); blendVote = ''; blendHandoff(); }
+  catch (error) { setupError = error.message; document.querySelector('#blend-error').textContent = t(setupError); }
+ };
+}
+function blendHandoff() {
+ screen = 'blendHandoff'; player = game.revealed;
+ show(`<div class="center">${top(playerLabel(), t('passTo', {player: player + 1}), t('blendPrivacy'))}<div class="card"><div class="seal" aria-hidden="true">◎</div><h2>${t('blendHidden')}</h2></div><button id="blend-reveal" class="primary">${t('blendReveal')}</button><button id="end" class="quiet">${t('end')}</button></div>`);
+ document.querySelector('#blend-reveal').onclick = blendSecret; document.querySelector('#end').onclick = end;
+}
+function blendSecret() {
+ screen = 'blendSecret'; player = game.revealed;
+ const bluffer = game.players[player].bluffer;
+ show(`<div class="center">${top(playerLabel(), t('secretTitle'), t('blendPrivacy'))}<p class="eyebrow">${t('blendType_' + game.prompt.type)}</p><div class="card secret blend-instruction">${bluffer ? `<h2>${t('blendBluffer')}</h2><p>${t('blendBlufferHelp')}</p>` : word(game.prompt)}</div><p>${t('blendWait')}</p><button id="blend-hide-next" class="primary">${t(player === game.players.length - 1 ? 'blendHideReady' : 'hideNext')}</button></div>`);
+ document.querySelector('#blend-hide-next').onclick = () => { advanceBlendReveal(game); if (game.phase === 'dealing') blendHandoff(); else blendScreen(); };
+}
+function blendScreen() {
+ clearInterval(interval); syncBlend(game); screen = 'blendScreen';
+ const label = t('blendRound', {round: game.round, total: game.settings.rounds});
+ const actionType = `<p class="eyebrow">${t('blendType_' + game.prompt.type)}</p>`;
+ let body;
+ if (game.phase === 'ready') {
+  body = `${top(label, t('blendReady'), t('blendReadyHelp'))}${actionType}<div class="card">${blendRules()}</div><button id="blend-begin" class="primary">${t('blendBegin', {seconds: game.settings.countdown})}</button>`;
+ } else if (game.phase === 'countdown') {
+  body = `<div class="center">${top(label, t('blendWatch'), t('blendWait'))}${actionType}<div id="blend-timer" class="timer" role="timer" aria-label="${t('blendCountdownLabel')}"></div></div>`;
+ } else if (game.phase === 'acting') {
+  body = `<div class="center">${top(label, t('blendActNow'), t('blendHold'))}${actionType}<div class="card"><p>${t('blendNotice')}</p></div><button id="blend-to-vote" class="primary">${t('blendDoneActing')}</button></div>`;
+ } else if (game.phase === 'vote') {
+  body = `${top(label, t('blendVoteTitle'), t('blendVoteHelp'))}${actionType}<div class="card"><label for="blend-vote">${t('blendVoteLabel')}</label><select id="blend-vote"><option value="">${t('blendChoose')}</option>${game.players.map(p => `<option value="${p.number}">${t('player', {player: p.number})}</option>`).join('')}<option value="tie">${t('blendTie')}</option></select></div><p id="blend-error" class="error" role="alert"></p><button id="blend-submit-vote" class="primary">${t('blendSubmitVote')}</button>`;
+ } else {
+  const caught = game.history.filter(h => h.outcome === 'caught').length;
+  body = `${top(label, t(game.outcome === 'caught' ? 'blendGroupWins' : 'blendBlufferWins'), t('blendOutcome_' + game.outcome))}<div class="card"><h2>${t('blendWasBluffer', {player: game.bluffer})}</h2><p>${t('blendInstructionWas')}</p><div class="result-word blend-instruction">${word(game.prompt)}</div></div><p>${t('blendTally', {caught, escaped: game.history.length - caught})}</p>${game.phase === 'roundEnd' ? `<button id="blend-next-round" class="primary">${t('blendNext')}</button>` : `<p>${t('blendFinished')}</p><details class="card"><summary>${t('blendHistory')}</summary>${game.history.map(h => `<p>${t('blendHistoryRow', {round: h.round, player: h.bluffer})} · ${t(h.outcome === 'caught' ? 'blendHistoryCaught' : 'blendHistoryEscaped')}</p>`).join('')}</details><button id="blend-again" class="primary">${t('again')}</button><button id="blend-back" class="secondary">${t('changeSettings')}</button>`}`;
+ }
+ show(body + (game.phase !== 'finished' ? `<button id="end" class="quiet">${t('end')}</button>` : ''));
+ const endButton = document.querySelector('#end'); if (endButton) endButton.onclick = end;
+ if (game.phase === 'ready') document.querySelector('#blend-begin').onclick = () => { startBlendAction(game); blendScreen(); };
+ else if (game.phase === 'countdown') {
+  const tick = () => { if (syncBlend(game)) blendScreen(); else document.querySelector('#blend-timer').textContent = remainingSeconds(game.deadline); };
+  interval = setInterval(tick, 100); tick();
+ } else if (game.phase === 'acting') document.querySelector('#blend-to-vote').onclick = () => { beginBlendVote(game); blendScreen(); };
+ else if (game.phase === 'vote') {
+  const select = document.querySelector('#blend-vote'); select.value = blendVote; select.onchange = () => { blendVote = select.value; };
+  document.querySelector('#blend-submit-vote').onclick = () => {
+   blendVote = select.value;
+   if (!blendVote) { document.querySelector('#blend-error').textContent = t('blendChoose'); return; }
+   const accused = blendVote === 'tie' ? null : Number(blendVote);
+   confirmAction('blendSubmitVote', 'blendVoteConfirm', 'blendSubmitVote', () => { voteBlend(game, accused); blendScreen(); });
+  };
+ } else if (game.phase === 'roundEnd') document.querySelector('#blend-next-round').onclick = () => { nextBlendRound(game); blendVote = ''; blendHandoff(); };
+ else {
+  document.querySelector('#blend-again').onclick = () => { game = createBlend(game.settings); blendVote = ''; blendHandoff(); };
+  document.querySelector('#blend-back').onclick = setup;
+ }
+}
+
 document.querySelector('#ui-language').onclick = () => {
  // Preserve even unfinished numeric input when rebuilding the settings form.
  const draft = screen === 'setup' ? Object.fromEntries(['players', 'spies', 'minutes', 'difficulty', 'clueMode', 'clueTurns'].map(key => [key, document.querySelector(`#${key}`).value])) : null;
@@ -798,13 +866,13 @@ document.querySelector('#ui-language').onclick = () => {
  uiLanguage = uiLanguage === 'en' ? 'zh' : 'en';
  save('wc-ui-language', uiLanguage);
  updateChrome();
- ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen, foreheadSetup, foreheadScreen, circleSetup, circleScreen })[screen]();
+ ({ setup, handoff, secret: reveal, discussion, results, charadesSetup, charadesReady, charadesPlay, charadesResults, threeSetup, threeScreen, winkSetup, winkHandoff, winkSecret, winkReady, winkPlay, winkResults, mafiaSetup, mafiaHandoff, mafiaSecret, mafiaGate, mafiaNight, mafiaDay, mafiaResults, sketchSetup, sketchHandoff, sketchSecret, sketchPlay, sketchResults, detourSetup, detourScreen, foreheadSetup, foreheadScreen, circleSetup, circleScreen, blendSetup, blendHandoff, blendSecret, blendScreen })[screen]();
  if (draft) for (const [key, value] of Object.entries(draft)) document.querySelector(`#${key}`).value = value;
  document.querySelector('#ui-language').focus({ preventScroll: true });
 };
 // Never restore a revealed secret when the phone is unlocked or the tab returns.
-document.addEventListener('visibilitychange', () => { if (document.hidden) hideForeheadCard(); if (document.hidden) hideDetourCard(); if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
-window.addEventListener('pagehide', () => { hideForeheadCard(); hideDetourCard(); if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'blendSecret') blendHandoff(); if (document.hidden) hideForeheadCard(); if (document.hidden) hideDetourCard(); if (document.hidden && screen === 'sketchSecret') sketchHandoff(); if (document.hidden) hideMafiaSecrets(); if (document.hidden && screen === 'secret') handoff(); if (document.hidden && screen === 'winkSecret') winkHandoff(); });
+window.addEventListener('pagehide', () => { if (screen === 'blendSecret') blendHandoff(); hideForeheadCard(); hideDetourCard(); if (screen === 'sketchSecret') sketchHandoff(); hideMafiaSecrets(); if (screen === 'secret') handoff(); if (screen === 'winkSecret') winkHandoff(); });
 document.querySelector('.brand').onclick = event => { event.preventDefault(); if (game) end(); else setup(); };
 updateChrome();
 setup();
